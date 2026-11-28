@@ -25,6 +25,9 @@ export function Reveal({
 
 export function Eyebrow({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={`text-[13px] font-semibold uppercase tracking-[0.14em] text-brand-ink ${className}`}>{children}</p>
+    <p className={`inline-flex items-center gap-2 font-mono text-[11.5px] font-semibold uppercase tracking-[0.16em] text-brand-ink ${className}`}>
+      <span className="h-px w-4 bg-brand" aria-hidden />
+      {children}
+    </p>
   );
 }

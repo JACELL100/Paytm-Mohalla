@@ -887,6 +887,18 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
     save(s);
     return { ok: true, now: iso(demoNow(s)), pools: s.pools.slice(0, 3).map((p) => p.id), trust: s.trust.score, seconds: (Date.now() - t0) / 1000 };
   }
+  if (M("GET", "/telegram/status")) {
+    const payload = me.role === "merchant" && me.merchant_id ? `m_${me.merchant_id}` : me.role === "distributor" && me.distributor_id ? `d_${me.distributor_id}` : me.role;
+    return {
+      enabled: true,
+      bot_username: "PaytmMohallaAlertBot",
+      deep_link: `https://t.me/PaytmMohallaAlertBot?start=${payload}`,
+      active_subscribers: 1,
+    };
+  }
+  if (M("POST", "/telegram/test")) {
+    return { ok: true, sent: 1 };
+  }
 
   throw new MockError(404, `Mock: no route for ${method} ${path}`);
 }

@@ -4,25 +4,25 @@ import { motion, useReducedMotion } from "motion/react";
 import { Reveal } from "./Reveal";
 
 const STACK = [
-  "Next.js",
+  "Next.js 16",
   "FastAPI",
-  "Supabase",
-  "Groq · gpt-oss",
-  "Whisper",
+  "Supabase Mumbai",
+  "Groq · gpt-oss-120b",
+  "Whisper large-v3",
   "Chronos-2",
-  "Indic Parler-TTS",
+  "Telegram Bot API",
   "Uber H3",
   "Solidity · Foundry",
-  "Sepolia",
-  "EAS attestations",
+  "Ethereum Sepolia",
+  "EAS Attestations",
   "Leaflet · OSM",
-  "OpenStreetMap data",
-  "Open-Meteo weather",
+  "Open-Meteo",
 ];
 
 function Pill({ t }: { t: string }) {
   return (
-    <span className="inline-flex h-11 shrink-0 items-center rounded-full bg-surface px-5 text-[14.5px] font-medium tracking-[-0.01em] text-ink-2 hairline">
+    <span className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-[#00BAF2]/20 bg-[#06112B] px-5 font-mono text-[13px] font-medium text-[#9DB0D1]">
+      <span className="size-1.5 rounded-full bg-[#00BAF2]" />
       {t}
     </span>
   );
@@ -31,11 +31,13 @@ function Pill({ t }: { t: string }) {
 export function TechStrip() {
   const reduce = useReducedMotion();
   return (
-    <section aria-label="Technology" className="border-y border-line py-14">
+    <section aria-label="Technology" className="border-y border-white/8 bg-[#030817] py-14">
       <Reveal className="mx-auto max-w-6xl px-5 text-center sm:px-8">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-3">Built with open models and open rails</p>
-        <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">
-          Grounded in open data: real shop locations from OpenStreetMap, real Mumbai weather from Open-Meteo, and festival calendars from the open-source <span className="font-mono text-[13px]">holidays</span> package.
+        <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#52DCFF]">
+          Open Models · Open Rails · Real Telemetry
+        </p>
+        <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-[#9DB0D1]">
+          Grounded in open data: real shop locations from OpenStreetMap, real Mumbai weather from Open-Meteo, and festival calendars from <span className="font-mono text-[13px] text-white">holidays</span>.
         </p>
       </Reveal>
       {reduce ? (
@@ -49,7 +51,7 @@ export function TechStrip() {
           <motion.div
             className="flex w-max gap-2.5 pr-2.5"
             animate={{ x: ["0%", "-50%"] }}
-            transition={{ duration: 38, repeat: Infinity, ease: "linear" }}
+            transition={{ duration: 36, repeat: Infinity, ease: "linear" }}
           >
             {[...STACK, ...STACK].map((t, i) => (
               <Pill key={`${t}-${i}`} t={t} />

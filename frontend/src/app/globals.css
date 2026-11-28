@@ -34,29 +34,29 @@
 }
 
 .dark {
-  --bg: #05080f;
-  --bg-elev: #0b111c;
-  --surface: #0e1521;
-  --surface-2: #141c2a;
-  --surface-3: #1c2636;
-  --ink: #eef2f8;
-  --ink-2: #a3adbf;
-  --ink-3: #6b7689;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.13);
-  --brand: #22c6ff;
-  --brand-ink: #5fd6ff;
-  --brand-soft: rgba(34, 198, 255, 0.12);
-  --navy: #0a3d85;
-  --navy-2: #1653a8;
-  --ok: #2fd176;
-  --ok-soft: rgba(47, 209, 118, 0.12);
-  --warn: #ffb224;
-  --warn-soft: rgba(255, 178, 36, 0.12);
-  --danger: #ff6369;
-  --danger-soft: rgba(255, 99, 105, 0.12);
-  --glass: rgba(14, 21, 33, 0.7);
-  --shadow-color: 220 60% 2%;
+  --bg: #020612;
+  --bg-elev: #060d20;
+  --surface: #09132b;
+  --surface-2: #0e1c3a;
+  --surface-3: #15274d;
+  --ink: #eef4ff;
+  --ink-2: #9db0d1;
+  --ink-3: #64789c;
+  --line: rgba(0, 186, 242, 0.14);
+  --line-strong: rgba(0, 186, 242, 0.28);
+  --brand: #00baf2;
+  --brand-ink: #52dcff;
+  --brand-soft: rgba(0, 186, 242, 0.14);
+  --navy: #002970;
+  --navy-2: #0042ad;
+  --ok: #00e589;
+  --ok-soft: rgba(0, 229, 137, 0.14);
+  --warn: #ffb800;
+  --warn-soft: rgba(255, 184, 0, 0.14);
+  --danger: #ff5c6c;
+  --danger-soft: rgba(255, 92, 108, 0.14);
+  --glass: rgba(4, 10, 26, 0.78);
+  --shadow-color: 220 80% 2%;
   color-scheme: dark;
 }
 
@@ -84,6 +84,7 @@
   --color-danger-soft: var(--danger-soft);
   --color-glass: var(--glass);
 
+  --font-display: var(--font-display), var(--font-geist-sans), var(--font-noto-deva), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-geist-sans), var(--font-noto-deva), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-deva: var(--font-noto-deva), var(--font-geist-sans), sans-serif;
@@ -177,8 +178,22 @@
       linear-gradient(to bottom, var(--line) 1px, transparent 1px);
     background-size: 40px 40px;
   }
+  .font-display {
+    font-family: var(--font-display), var(--font-geist-sans), var(--font-noto-deva), sans-serif;
+  }
+  .gpu {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+  .hud-panel {
+    background: linear-gradient(160deg, rgba(11, 22, 50, 0.88) 0%, rgba(4, 10, 26, 0.94) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 0 0 1px rgba(0, 186, 242, 0.18),
+      0 24px 60px -20px rgba(0, 0, 0, 0.75);
+  }
   .text-gradient-brand {
-    background: linear-gradient(120deg, var(--brand) 0%, #3d7bff 55%, var(--navy) 100%);
+    background: linear-gradient(120deg, #ffffff 0%, #52dcff 48%, #00baf2 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

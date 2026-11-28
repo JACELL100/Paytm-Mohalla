@@ -71,15 +71,15 @@ export function HowItWorks() {
   const step = STEPS[active];
 
   return (
-    <section id="how" aria-label="How it works" className="relative">
+    <section id="how" aria-label="How it works" className="relative bg-[#020612]">
       <div ref={ref} style={{ height: `${STEPS.length * 70 + 40}vh` }} className="relative">
         <div className="sticky top-0 flex h-dvh items-center overflow-hidden">
           <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 pt-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:pt-0">
             {/* left: step list */}
             <div>
-              <Eyebrow>How it works</Eyebrow>
-              <h2 className="mt-3 text-[26px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[44px]">
-                Seven steps. <span className="hidden text-ink-3 sm:inline">One tap for the shopkeeper.</span>
+              <Eyebrow>Mission Sequence · 7 Layers</Eyebrow>
+              <h2 className="font-display mt-3 text-[26px] font-bold leading-[1.05] tracking-[-0.035em] text-white sm:text-[44px]">
+                Seven steps. <span className="hidden text-[#64789C] sm:inline">One tap for the shopkeeper.</span>
               </h2>
 
               {/* desktop list */}
@@ -153,10 +153,14 @@ export function HowItWorks() {
 
             {/* right: visual */}
             <div className="relative">
-              <div className="relative flex h-[min(50dvh,440px)] items-center justify-center overflow-hidden rounded-[32px] bg-gradient-to-b from-surface to-[#f0f5fa] p-6 hairline shadow-[var(--shadow-lift)] sm:p-10 lg:h-[520px]">
+              <div className="hud-panel relative flex h-[min(50dvh,440px)] items-center justify-center overflow-hidden rounded-[28px] p-6 sm:p-10 lg:h-[520px]">
+                <span aria-hidden className="pointer-events-none absolute left-3 top-3 size-4 border-l-2 border-t-2 border-[#00BAF2]/50" />
+                <span aria-hidden className="pointer-events-none absolute right-3 top-3 size-4 border-r-2 border-t-2 border-[#00BAF2]/50" />
+                <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-[#00BAF2]/50" />
+                <span aria-hidden className="pointer-events-none absolute bottom-3 right-3 size-4 border-b-2 border-r-2 border-[#00BAF2]/50" />
                 <div
                   aria-hidden
-                  className="absolute -top-24 left-1/2 h-64 w-[120%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,186,242,0.12),transparent)]"
+                  className="absolute -top-24 left-1/2 h-64 w-[120%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,186,242,0.16),transparent)]"
                 />
                 <p className="absolute left-6 top-5 hidden text-[13px] font-medium text-ink-3 lg:block">
                   <span className="tabular text-ink">{String(active + 1).padStart(2, "0")}</span> — {step.title}
