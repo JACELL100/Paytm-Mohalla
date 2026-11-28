@@ -211,3 +211,230 @@ interface GatewayStatus { online: boolean; phone_connected: boolean; audio_ready
 
 Errors: `409` with a human message when a merchant has no phone / no consent, or (for system/distributor calls)
 outside calling hours 09:00–20:00 IST.
+
+---
+
+## Live mode & onboarding
+
+`DEMO_MODE=false` = **live mode**: real wall-clock time, real sign-ups, no invented activity. `DEMO_MODE=true` keeps
+the seeded sandbox exactly as before (it is the fallback) and the UI shows a small **"Simulation"** badge.
+
+**What changes in live mode**
+- `clock.now()` is real time (IST). `GET /demo/state` still answers (`{now, demo_mode:false, clock_offset_minutes:0}`) so
+  countdowns and the call worker keep working; `GET /demo/accounts` returns `[]`; every **other** `/demo/*` route is **404**.
+- Dev tokens (`dev-merchant` …) are rejected (401). Sign in with Supabase (Google or email/password).
+- Seeded rows carry `is_simulated=true` (`merchants`, `distributors`, `pools`). Every merchant / distributor / ops read
+  (home, `/pools`, pool engine, `/ops/*`, `/d/*`, `/calls/contacts`) only sees `is_simulated=false` rows. A simulated pool
+  id returns 404. Empty lists are normal: render honest empty states.
+- `ops` role only for Supabase users whose email is in `OPS_EMAILS` (comma separated, case-insensitive). They become ops
+  automatically on first sign-in. Everyone else gets 403 when picking ops.
+- `POST /onboarding` with `role: merchant|distributor` (claiming a seeded shop / the demo distributor) is 409 in live mode:
+  use `POST /onboarding/merchant` / `POST /onboarding/distributor`. `GET /onboarding/shops` returns `[]`.
+- Pools need `MIN_POOL_SHOPS` shops (default 5; the stage pilot uses 2). The merchant privacy rule ("only see pools with
+  N+ shops unless invited/joined") uses the same number.
+- New shops start with wallet ₹0, trust band "Building", no sales history. Pool Credit gives shops with no sales history a
+  purpose-bound **starter limit** (`STARTER_CREDIT_PAISE`, default ₹15,000): the loan goes straight into the pool escrow.
+
+```ts
+interface Health { /* + */ min_pool_shops: number }
+interface Merchant { /* + */ area_name: string; h3_r7: string; is_simulated: boolean }
+interface Distributor { /* + */ phone: string | null; coverage_h3: string[]; categories: string[]; is_simulated: boolean }
+
+interface ShopCategory { id: 'kirana'|'pharmacy'|'chai'|'sweets'|'dairy'|'bakery'; label_en: string; label_hi: string; emoji: string }
+interface OnboardingOptions { demo_mode: boolean; ops_allowed: boolean; min_pool_shops: number;
+  shop_categories: ShopCategory[]; product_categories: { id: string; label_en: string; label_hi: string; emoji: string }[];
+  default_center: { lat: number; lng: number } }            // Marol, Andheri East
+interface GeoPlace { lat: number; lng: number; h3_r7: string; h3_r8: string; area_name: string | null;
+  source: 'osm' | 'none' }                                   // OSM Nominatim reverse geocode; null name if it failed
+interface Cell { h3: string; center: { lat: number; lng: number }; boundary: [number, number][]; merchants: number }
+
+interface CatalogueSku extends Sku { name_hi: string }
+interface Scheme { id: string; sku: CatalogueSku; case_price_paise: number /* distributor's base price */;
+  slabs: Slab[]; valid_from: string; valid_to: string /* YYYY-MM-DD */; active: boolean;
+  open_pool: { id: string; status: Pool['status']; committed_cases: number; target_cases: number; deadline: string } | null;
+  pools_started: number }
+interface SchemeReach { merchants: number;   // real shops in coverage
+  stocking: number;                          // of those, shops that stock the item's category
+  will_invite: number;                       // stocking if > 0, else merchants
+  min_pool_shops: number; can_start: boolean; reason: string | null }
+```
+
+| Method | Path | Who | Body | Response |
+|---|---|---|---|---|
+| GET | `/onboarding/options` | signed in | | `OnboardingOptions` |
+| GET | `/geo/reverse?lat=&lng=` | signed in | | `GeoPlace` (never fails: `source:'none'` when OSM is unreachable) |
+| GET | `/geo/cells?lat=&lng=&radius_km=` | signed in | | `Cell[]` (H3 res-7 cells whose centre is within `radius_km`, 0.5–15, of the pin; at least the pin's cell) |
+| GET | `/geo/cells?cells=a,b,c` | signed in | | `Cell[]` for those res-7 cells |
+| POST | `/onboarding/merchant` | role null/merchant | `{shop_name, owner_name, category, lang, lat, lng, area_name?, phone?, consent?}` | `MeResponse` (creates the shop with a fresh wallet, or updates the caller's own real shop; `phone` + `consent` = same as `PUT /m/contact`, 422 if the number is invalid) |
+| POST | `/onboarding/distributor` | role null/distributor | `{company_name, phone?, coverage_h3?: string[], center?: {lat,lng}, radius_km?, categories?: string[], wallet_address?}` | `MeResponse` (coverage = the given res-7 cells, or the cells within `radius_km` of `center`; `wallet_address` = optional payout address, else one is derived) |
+| GET | `/d/profile` | distributor | | `{distributor: Distributor, coverage: Cell[]}` |
+| PATCH | `/d/profile` | distributor | same fields as onboarding, all optional | same as GET |
+| GET | `/d/catalogue` | distributor, ops | | `CatalogueSku[]` |
+| GET | `/d/schemes` | distributor (own), ops | | `Scheme[]` (active first) |
+| POST | `/d/schemes` | distributor | `{sku_id, case_price_paise?, slabs: Slab[] (1–4, increasing min_cases, disc_bps 1–3000), valid_from, valid_to}` | `Scheme` |
+| PATCH | `/d/schemes/{id}` | distributor (own) | any of the POST fields | `Scheme` |
+| DELETE | `/d/schemes/{id}` | distributor (own) | | `{ok:true}` (409 while it has an open pool; schemes with past pools are archived = `valid_to` set to yesterday) |
+| GET | `/d/schemes/{id}/reach` | distributor (own) | | `SchemeReach` |
+| POST | `/d/schemes/{id}/start-pool` | distributor (own) | `{target_cases (= one slab's min_cases), deadline_hours (0.25–72), delivery_days? (1–14, default 2)}` | `{pool: Pool, invited: number}` — invites real shops in coverage (those stocking the category, else all), one nudge each. 409 if the scheme is inactive, already has an open pool, or fewer than `MIN_POOL_SHOPS` shops can be invited |
+| POST | `/ops/run-pool-engine` | ops | | `{created: Pool[]}` (works in both modes; in live mode only real shops + real schemes) |
+
+`/ops/kpis` gains `simulated: boolean` (true in demo mode). In live mode every KPI counts only real rows.
+
+Notes:
+- A profile that claimed a seeded shop (or the demo distributor) in demo mode reads as **not onboarded** in live mode
+  (`/me` → `role: null`; role-gated routes 403) until it creates a real shop/company with the endpoints above.
+- A new shop gets one welcome nudge (`kind: 'trust'`) so the soundbox card isn't empty.
+- The pool closer only closes pools of its own mode (`is_simulated` = `DEMO_MODE`), so a demo-mode API sharing the
+  database never fails real pools with its demo clock, and live mode never touches the frozen sandbox.
+- Live pool engine: shops without a scanned bill use their shop type's typical mix; each stocking shop counts for at
+  least 1 case; if no slab is reachable it uses the lowest slab (pilots have few shops).
+- `POST /demo/reset` (demo mode only) still wipes **all** dynamic tables, real pools included.
+
+## Web calls & reminders
+
+In-app ("web") calls: the merchant's browser talks to the **same voice agent** as a phone call, over a plain
+WebSocket to the call worker (no WebRTC). Rows live in `calls` with `channel: "web"`, `to_masked: "web"`.
+A web call is never `queued`, and the worker's dialler skips `channel='web'` rows.
+
+Status flow: started by the merchant → `dialing` (connecting) → `in_call` (browser joined) → `completed`.
+Rung by ops / the scheduler → `ringing` → accepted: `dialing` → `in_call` → `completed`; declined: `no_answer`
+(`error: "Call declined"`); nobody answers in `WEB_CALL_RING_SECONDS` (30): `no_answer`
+(`error: "Not answered in the app"`, plus `context.phone_fallback: true` when the shop has a phone number with
+call consent — ops may then offer a phone call; it is never placed automatically). Accepted but the browser
+never connects within 60 s: `failed`. `POST /calls/{id}/cancel` on a web call that hasn't connected → `cancelled`.
+
+```ts
+interface WebCallSession { call: Call; ws_url: string; token: string }   // ws_url e.g. "wss://agent.jacell.tech/web"
+interface IncomingCall { call: Call | null; ring_seconds: number }
+```
+
+| Method | Path | Auth | Body | Returns |
+|---|---|---|---|---|
+| POST | `/m/web-call` | merchant | `{purpose?: CallPurpose}` (default `assist`) | `WebCallSession` (status `dialing`). Tapping it while a web call rings picks that call up; a second tap returns the same call |
+| GET | `/m/incoming-call` | merchant | | `IncomingCall` — the web call ringing in this app (not ones the merchant started). Poll every 3 s while the app is open; also records that the app is open (`merchant_presence`, written ≤ every 30 s) |
+| POST | `/calls/{id}/web-accept` | merchant (own) | | `WebCallSession` (status `dialing`). 409 if the call already ended |
+| POST | `/calls/{id}/web-decline` | merchant (own) | | `Call` (`no_answer`, `"Call declined"`) |
+| POST | `/calls` | ops | `PlaceCallBody & {channel: "web"}` (needs `merchant_id`; no phone/consent needed) | `Call` (status `ringing`) |
+
+**Audio socket** (`ws_url`, served by the call worker, public through the tunnel):
+browser → `{"type":"start","mohallaCallId":"<call id>","token":"<token>"}`, then binary PCM16 mono 16 kHz
+(20 ms frames), `{"type":"stop"}` to hang up. Worker → binary PCM16 mono 16 kHz (play in order, gapless),
+`{"type":"clear"}` (barge-in: drop unplayed audio), `{"type":"stop"}` (agent ended: let queued audio finish),
+`{"type":"error","reason"}` before refusing (bad/expired token, not a web call, call already live/ended).
+Token = `"<expiry unix>.<hex HMAC-SHA256(WEB_CALL_SECRET, "<call id>|<expiry>")>"`, valid 10 min, issued only by
+the API; the API and the worker must share `WEB_CALL_SECRET`.
+
+**Reminder calls** (call worker, `CALL_SCHEDULER=true`, every 60 s, inside `CALL_HOURS_START`–`END` IST, shops
+with a phone number + consent only, at most once per `(kind, ref, merchant)` via the unique `call_reminders` row):
+`pool_closing` (open pool closing within 2 h and not full → invited shops that haven't joined; ref = pool id),
+`delivery` (funded pool due for delivery today → members still waiting; ref = pool id), `repayment` (active Pool
+Credit loan, the day before the first and the last daily instalment; ref = `<loan id>:<date>`, context
+`instalment_paise`). App seen in the last 2 min → web call (`requested_by: "system"`), else a queued phone call.
+Each also leaves a nudge (`pool_invite` / `delivery` / `credit`). Merchants on a call are skipped until the next tick.
+
+
+## Real data
+
+Real sales in (Paytm statement, voice / manual entry, Paytm webhook), forecasts from them, bill reader,
+test top-up. Code: `backend/app/routers/data.py`, `services/{statement_parser,sales,forecast_real,invoices,paytm}.py`.
+Tables (all new): `sales_uploads`, `wallet_topups`, `merchant_paytm_links`, `paytm_payments`
+(`supabase/migrations/20261129_B_real_data.sql`, applied by `python -m app.scripts.migrate_real_data`).
+
+### Forecast basis
+Every forecast now says what it is based on. Added to `ForecastSummary` (in `GET /m/home` → `forecasts[]`)
+and `ForecastDetail` (`GET /forecasts/{category}`, also `reason.basis`):
+
+```ts
+basis: "your_sales" | "estimate";   // own sales (>= SALES_MIN_DAYS_FOR_OWN_FORECAST = 14 days in the last 120) | similar shops
+basis_days: number;                 // days of own sales found
+explanation_hi: string; explanation_en: string;   // ForecastSummary only (same text as the detail's reason)
+reason.weather: "rain" | "heat" | "normal" | null; reason.weather_source: "Open-Meteo forecast" | "climatology"
+```
+`your_sales`: the shop's own history (weekday rhythm, level, spread; with >= 180 days the full seasonal model) ×
+the festival calendar × the live Open-Meteo 16-day forecast at the shop's location (cached 1 h). Example reason:
+"आपकी पिछले 60 दिन की बिक्री और कल की बारिश के अनुमान पर: इस हफ़्ते रोज़ लगभग ₹2,700 की राशन बिकेगी।"
+`estimate`: median of similar shops (same category, same H3 r7 cell first), blended with any days the shop has,
+labelled "अनुमान: …". Shops with no `category_mix` yet use their shop type's typical mix. Forecasts are recomputed
+right after every upload, entry and applied bill.
+
+### Sales
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/m/sales/upload[?sample=true]` | multipart `file` (CSV / XLSX / PDF, ≤ 8 MB) | `UploadResult` · 422 `{detail}` if unreadable |
+| GET | `/m/sales?days=60` | | `SalesOverview` |
+| POST | `/m/sales/entry` | `{amount_paise, day?: "today"\|"yesterday"\|"day_before"\|"YYYY-MM-DD"}` | `SalesEntryResult` (sets that day's total) |
+| GET | `/m/sales/sample?format=csv\|xlsx` | | generated 60-day Paytm-like statement ending yesterday (file download) |
+
+```ts
+interface SalesUpload { id; source: "paytm_csv"|"paytm_xlsx"|"paytm_pdf"|"sample_csv"|"sample_xlsx"|"voice"|"manual";
+  filename; rows; rows_used; days; period_start; period_end; total_paise;
+  summary: { format; columns: Record<role, header>; skipped: Record<reason, n>; avg_daily_paise; best_day }; created_at }
+interface UploadResult { upload: SalesUpload; forecasts: ForecastSummary[]; basis; days_of_sales; avg_daily_paise }
+interface SalesOverview { days: {day, amount_paise, txn_count}[]; total_paise; avg_daily_paise; last7_avg_paise;
+  basis; days_of_sales; days_needed; last_upload: SalesUpload | null; recent: SalesUpload[]; is_demo_shop }
+interface SalesEntryResult { day; amount_paise; basis; days_of_sales; days_needed; forecasts; reply_hi; reply_en }
+```
+Parser: finds the header row (first 40 rows) and maps columns by English / Hindi keywords (date, time,
+date & time, amount / राशि, credit / debit, status / स्थिति, type, payer, txn id); ignores "Net amount",
+commission and settlement-date columns; keeps only successful incoming payments (TXN_SUCCESS / Success / सफल;
+drops failed, pending, refunded and debit rows); dates day-first (`28/11/2026`, `28-Nov-26`, ISO, Excel serials);
+amounts like `₹1,25,000.50`, `Rs. 500/-`, `500 Cr`. PDFs: tables via pdfplumber, else one payment per text line.
+An upload REPLACES the days it covers (re-uploading is idempotent); raw payments go to `transactions`
+(payer hashed). Sample files: `backend/ml/samples/paytm_statement_sample.{csv,xlsx}` (regenerate with
+`python -m ml.samples.paytm_sample`).
+
+**Voice:** "aaj 4200 ki bikri hui", "kal 3,500 ka sale", "आज ४२०० की बिक्री हुई", "today's sales were 4,200",
+"chaar hazaar do sau ki bikri" → record the day's sales (LLM tool `record_sales(amount_paise, day?)` and the
+rule-based intent `record_sales`). `POST /voice/turn` responses gain `recorded_sales: {day, amount_paise, basis} | null`.
+
+### Bill reader
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/invoices` | multipart `image` (photo, ≤ 8 MB) | `Bill` incl. `skus` (all SKUs, for the review table) · 503 without `GROQ_API_KEY` |
+| GET | `/invoices` · `/invoices/{id}` | | `Bill[]` · `Bill` (+ `skus`) |
+| POST | `/invoices/{id}/apply` | `{items?: {line, sku_id \| null, qty_units}[]}` (omit = as parsed) | `{invoice, stock_added[], category_mix[]}` · 409 if already applied |
+
+```ts
+interface Bill { id; status: "parsed"|"applied"; supplier; bill_no; date; total_paise; items: BillLine[]; applied; skus? }
+interface BillLine { line; name; qty; unit; rate_paise; amount_paise; sku_id | null; sku_name; sku_emoji; category;
+  match_score /* rapidfuzz 0-100 */; qty_units /* cases × case_size when the unit is a case */; in_cases }
+```
+Groq vision (`GROQ_MODEL_VISION`, JSON mode) reads the lines; rapidfuzz matches them to SKUs. Apply:
+`inventory += qty_units` (source "bills"); `category_mix = 0.7 × old + 0.3 × this bill's spend share`; forecasts recomputed.
+
+### Wallet: test money (no real payment)
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/m/wallet` | | `{balance_paise, daily_cap_paise, left_today_paise, topups: Topup[], paytm_checkout, paytm_mid, en, hi}` |
+| POST | `/m/wallet/topup` | `{amount_paise}` (₹1 – ₹50,000; ≤ ₹50,000 per shop per IST day) | `{topup: Topup, wallet: {balance_paise}, left_today_paise, en, hi}` · 400 over the cap |
+| POST | `/m/wallet/paytm/initiate` | `{amount_paise}` | Paytm staging `{order_id, txn_token, mid, amount, show_payment_page_url, test_upi_id}` · 503 "not configured" without `PAYTM_MID` + `PAYTM_MERCHANT_KEY` |
+
+`Topup = {id, amount_paise, source: "test"|"paytm_staging", status, order_id, created_at, label, label_hi, tx: TxRef}`.
+Every top-up is stored in `wallet_topups`, credited to `merchants.wallet_balance_paise` and minted as tINR through a
+`chain_txs` row of kind `mint` (with `ref.topup_id`). **UI label wherever it appears: "Test money — no real payment" /
+"टेस्ट पैसे — कोई असली भुगतान नहीं"** (also returned as `en` / `hi`).
+
+### Paytm webhook
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| PUT | `/m/paytm-link` | `{mid}` | `{mid, merchant_id}` (409 if the MID belongs to another shop) |
+| POST | `/ingest/paytm-webhook` | Paytm notification, form-encoded (`MID, ORDERID, TXNID, TXNAMOUNT, STATUS, TXNDATE, …, CHECKSUMHASH`), flat JSON, or `{head: {signature}, body: {…}}` | `{ok, txn_id, auth, kind: "sale"\|"topup"\|"ignored", …}` |
+
+Auth: with `PAYTM_MERCHANT_KEY` the `CHECKSUMHASH` is verified with Paytm's published scheme (paytmchecksum:
+values sorted by key joined by `|`; sha256(string + "|" + salt) + salt; AES-CBC with the merchant key and IV
+`@@@@&&&&####$$$$`; base64). Without a key, `PAYTM_WEBHOOK_SECRET` must be sent in the `X-Mohalla-Webhook-Secret`
+header. Neither set → 503 (webhook disabled). Only `STATUS=TXN_SUCCESS` counts; `TXNID` is deduplicated
+(`paytm_payments`). An `ORDERID` of a pending staging top-up completes it (wallet + tINR mint); otherwise the `MID`
+is mapped through `merchant_paytm_links` and the amount is ADDED to that day's sales.
+
+**Testing with Paytm staging** (needs a staging MID + key from Paytm / the organisers): set `PAYTM_MID`,
+`PAYTM_MERCHANT_KEY`, `PAYTM_WEBSITE=WEBSTAGING`, `PAYTM_HOST=https://securestage.paytmpayments.com` on the API; set the
+notification URL in the Paytm staging dashboard to `https://<api>/ingest/paytm-webhook`; call
+`POST /m/wallet/paytm/initiate`, open the checkout (`show_payment_page_url`, posting `mid`, `orderId`, `txnToken`) and pay
+with the test UPI ID `7777777777@paytm` from Paytm's testing docs; the notification then mints the tINR.
+Without credentials, test the webhook with the shared secret:
+`curl -X POST https://<api>/ingest/paytm-webhook -H "X-Mohalla-Webhook-Secret: $SECRET" -d MID=<linked mid> -d TXNID=T1 -d ORDERID=O1 -d TXNAMOUNT=250.00 -d STATUS=TXN_SUCCESS -d "TXNDATE=2026-11-29 10:15:00.0"`
+
+New env vars (all optional): `SALES_UPLOAD_MAX_MB`, `SALES_MIN_DAYS_FOR_OWN_FORECAST`, `WEATHER_LIVE`,
+`WEATHER_CACHE_SECONDS`, `INVOICE_MAX_MB`, `VISION_TIMEOUT_SECONDS`, `TOPUP_DAILY_CAP_PAISE`, `PAYTM_MID`,
+`PAYTM_MERCHANT_KEY`, `PAYTM_WEBSITE`, `PAYTM_HOST`, `PAYTM_CALLBACK_URL`, `PAYTM_WEBHOOK_SECRET`.

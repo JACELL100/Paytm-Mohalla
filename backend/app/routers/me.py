@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.auth import CurrentUser, current_user, load_user
 from ..core.db import get_session
 from ..models import Distributor, Merchant, Profile
-from ..services import cache
+from ..services import cache, live
 from ..services.seed import DEMO_DISTRIBUTOR_ID
 
 router = APIRouter(tags=["profile"])
@@ -22,19 +22,26 @@ def merchant_dict(m: Merchant | None) -> dict | None:
         return None
     return {"id": str(m.id), "name": m.name, "owner_name": m.owner_name, "category": m.category, "lat": m.lat,
             "lng": m.lng, "h3_r8": m.h3_r8, "lang": m.lang if m.lang in ("hi", "en") else "hi",
-            "wallet_address": m.wallet_address}
+            "wallet_address": m.wallet_address, "area_name": m.area_name, "h3_r7": m.h3_r7,
+            "is_simulated": bool(getattr(m, "is_simulated", False))}
 
 
 def distributor_dict(d: Distributor | None) -> dict | None:
     if d is None:
         return None
-    return {"id": str(d.id), "name": d.name, "wallet_address": d.wallet_address}
+    return {"id": str(d.id), "name": d.name, "wallet_address": d.wallet_address, "phone": getattr(d, "phone", None),
+            "coverage_h3": list(d.coverage_h3 or []), "categories": list(d.categories or []),
+            "is_simulated": bool(getattr(d, "is_simulated", False))}
 
 
 def me_dict(u: CurrentUser) -> dict:
     p = u.profile
-    return {"profile": {"id": str(p.id), "role": p.role, "display_name": p.display_name, "lang": p.lang or "hi"},
-            "merchant": merchant_dict(u.merchant), "distributor": distributor_dict(u.distributor)}
+    role, m, d = p.role, u.merchant, u.distributor
+    if live.live() and ((role == "merchant" and m is not None and m.is_simulated)
+                        or (role == "distributor" and d is not None and d.is_simulated)):
+        role, m, d = None, None, None  # linked to a sandbox shop/company: set up a real one first
+    return {"profile": {"id": str(p.id), "role": role, "display_name": p.display_name, "lang": p.lang or "hi"},
+            "merchant": merchant_dict(m), "distributor": distributor_dict(d)}
 
 
 class OnboardingBody(BaseModel):
@@ -71,6 +78,8 @@ async def _claimed(session: AsyncSession) -> set:
 
 @router.get("/onboarding/shops")
 async def onboarding_shops(user: CurrentUser = Depends(current_user), session: AsyncSession = Depends(get_session)):
+    if live.live():  # live mode: no seeded shops to claim (create one with POST /onboarding/merchant)
+        return []
     claimed = await _claimed(session)
     ms = (await session.execute(select(Merchant).where(Merchant.is_demo.is_(False)).order_by(Merchant.shop_no)
                                 .limit(80))).scalars().all()
@@ -81,6 +90,13 @@ async def onboarding_shops(user: CurrentUser = Depends(current_user), session: A
 async def onboarding(body: OnboardingBody, user: CurrentUser = Depends(current_user),
                      session: AsyncSession = Depends(get_session)):
     p = await session.get(Profile, user.profile.id)
+    if live.live():
+        if body.role == "ops" and not live.is_ops_email(p.email):
+            raise HTTPException(403, "The Paytm ops console is only for invited team emails (OPS_EMAILS)")
+        if body.role == "merchant":
+            raise HTTPException(409, "Live mode: create your shop with POST /onboarding/merchant")
+        if body.role == "distributor":
+            raise HTTPException(409, "Live mode: register your company with POST /onboarding/distributor")
     p.role = body.role
     p.merchant_id = None if body.role != "merchant" else p.merchant_id
     p.distributor_id = None

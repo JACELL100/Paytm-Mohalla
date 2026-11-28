@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { PhoneCall, ShieldCheck } from "lucide-react";
 import { MHeader } from "@/components/merchant/MHeader";
 import { CallHistory, CallMeButton, callsT, LiveCallCard, PhoneSettingsRow } from "@/components/merchant/calls";
+import { CallSaathiButton } from "@/components/webcall/CallSaathiButton";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/format";
 
@@ -30,6 +31,7 @@ export default function CallsPage() {
           <h2 className={cn("relative mt-4 text-[22px] font-semibold leading-tight tracking-[-0.02em]", hi && "lang-hi")}>{callsT.talk_on_phone[lang]}</h2>
           <p className={cn("relative mt-1 text-[14px] text-white/75", hi && "lang-hi")}>{callsT.talk_on_phone_sub[lang]}</p>
           <CallMeButton variant="hero" className="relative mt-5" />
+          <CallSaathiButton className="relative mt-2.5" />
         </motion.section>
 
         <PhoneSettingsRow />

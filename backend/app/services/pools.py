@@ -63,7 +63,7 @@ class PoolView:
 
     def visible_to_viewer(self) -> bool:
         """Privacy rule: merchants only see pools with 5+ shops, unless they were invited or joined."""
-        return self.invite is not None or self.mine is not None or len(self.members) >= PRIVACY_MIN_SHOPS
+        return self.invite is not None or self.mine is not None or len(self.members) >= settings.min_pool_shops
 
 
 def _uuid(pool_id) -> uuid.UUID:
@@ -90,6 +90,8 @@ async def load_views(session: AsyncSession, where=None, viewer_id: uuid.UUID | N
              .outerjoin(CommitTx, CommitTx.id == MyC.tx_id))
     if where is not None:
         q = q.where(where)
+    if not settings.demo_mode:  # live mode: seeded sandbox pools are invisible everywhere
+        q = q.where(Pool.is_simulated.is_(False))
     if for_update and not settings.is_sqlite:
         q = q.with_for_update(of=Pool)
     if refresh:
@@ -266,13 +268,15 @@ async def create_pool(session: AsyncSession, *, sku: Sku, distributor: Distribut
                       target: int, disc_bps: int, slabs: list, center_lat: float, center_lng: float,
                       area_name: str, cluster_h3: str | None, deadline: datetime, delivery_deadline: datetime,
                       status: str = "open", created_at: datetime | None = None, chain: bool = True,
-                      tx_simulated: bool = False) -> Pool:
+                      tx_simulated: bool = False, base_price_paise: int | None = None) -> Pool:
     import h3
 
     pid = uuid.uuid4()
+    base = base_price_paise or (scheme.case_price_paise if scheme is not None and scheme.case_price_paise else None)         or sku.case_price_paise
     p = Pool(id=pid, chain_id_hex=pool_id_hex(pid), sku_id=sku.id, distributor_id=distributor.id,
              scheme_id=scheme.id if scheme else None, target_cases=target, committed_cases=0,
-             base_case_price_paise=sku.case_price_paise, case_price_paise=discounted_price(sku.case_price_paise, disc_bps),
+             base_case_price_paise=base, case_price_paise=discounted_price(base, disc_bps),
+             is_simulated=bool(getattr(distributor, "is_simulated", False)),
              disc_bps=disc_bps, slabs=slabs, center_h3=h3.latlng_to_cell(center_lat, center_lng, 8),
              cluster_h3=cluster_h3, center_lat=center_lat, center_lng=center_lng, area_name=area_name,
              deadline=deadline, delivery_deadline=delivery_deadline, status=status,
@@ -397,8 +401,11 @@ async def close_expired(session: AsyncSession) -> int:
     """Open pools past their deadline fail (all-or-nothing). Returns how many were closed."""
     now = clock.now()
     async with POOL_LOCK:
-        expired = (await session.execute(select(Pool).where(Pool.status == "open", Pool.deadline < now)
-                                         .execution_options(populate_existing=True))).scalars().all()
+        q = select(Pool).where(Pool.status == "open", Pool.deadline < now)
+        # each mode only closes its own pools: live mode (real clock) never touches the frozen sandbox, and a
+        # demo-mode API (demo clock, weeks ahead) never fails real pools sharing the database
+        q = q.where(Pool.is_simulated.is_(bool(settings.demo_mode)))
+        expired = (await session.execute(q.execution_options(populate_existing=True))).scalars().all()
         if expired:
             by_pool: dict = {p.id: [] for p in expired}
             for c in (await session.execute(select(PoolCommitment)

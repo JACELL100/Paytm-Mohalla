@@ -12,6 +12,8 @@ import { Logo } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/primitives";
 import { Toaster, toast } from "@/components/ui/Toaster";
+import { useHealth } from "@/components/ui/SimulationBadge";
+import { LiveOnboarding } from "@/components/live/LiveOnboarding";
 import type { Merchant, Role } from "@/lib/types";
 
 const roles: { role: Role; title: string; hi: string; body: string; icon: typeof Store }[] = [
@@ -20,7 +22,31 @@ const roles: { role: Role; title: string; hi: string; body: string; icon: typeof
   { role: "ops", title: "Paytm team", hi: "Paytm टीम", body: "See the network, KPIs and run the demo.", icon: LayoutDashboard },
 ];
 
+/** Live mode (DEMO_MODE=false): create a real shop / distributor. Demo mode: claim a seeded shop (unchanged). */
 export default function OnboardingPage() {
+  const router = useRouter();
+  const health = useHealth();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    getToken().then((t) => {
+      if (!t) router.replace("/login?next=/onboarding");
+      else setReady(true);
+    });
+  }, [router]);
+  if (!ready || !health.data) {
+    return (
+      <main className="min-h-dvh bg-bg">
+        <div className="mx-auto max-w-3xl space-y-3 px-5 pt-24">
+          <Skeleton className="h-12 w-80" />
+          <Skeleton className="h-44 rounded-[24px]" />
+        </div>
+      </main>
+    );
+  }
+  return health.data.demo_mode ? <DemoOnboarding /> : <LiveOnboarding />;
+}
+
+function DemoOnboarding() {
   const router = useRouter();
   const [role, setRole] = useState<Role | null>(null);
   const [shop, setShop] = useState<string | null>(null);

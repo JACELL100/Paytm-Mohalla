@@ -38,6 +38,7 @@ class CallBody(BaseModel):
     consent_confirmed: bool = False  # required when calling a raw number
     lang: str | None = None
     context: dict | None = None
+    channel: str = "pstn"  # pstn = phone call via the SIM; web = rings the merchant's app (no phone needed)
 
 
 class IssueBody(BaseModel):
@@ -108,8 +109,10 @@ async def list_calls(status: str | None = None, issue_id: str | None = None, lim
 @router.get("/calls/contacts")
 async def contacts(user: CurrentUser = Depends(ops_user), session: AsyncSession = Depends(get_session)):
     """Shops that saved a phone number (ops picks who to call)."""
+    from ..services.live import real_merchants  # live mode: real shops only
+
     rows = (await session.execute(select(MerchantContact, Merchant).join(Merchant, Merchant.id == MerchantContact.merchant_id)
-                                  .order_by(MerchantContact.updated_at.desc()).limit(100))).all()
+                                  .where(real_merchants()).order_by(MerchantContact.updated_at.desc()).limit(100))).all()
     return [{"merchant": {"id": str(m.id), "name": m.name, "owner_name": m.owner_name, "area_name": m.area_name},
              **svc.contact_dict(c), "phone": None} for c, m in rows]
 
@@ -149,6 +152,15 @@ async def place_call(body: CallBody, user: CurrentUser = Depends(ops_user),
             raise HTTPException(404, "Merchant not found")
     elif body.to_number and not body.consent_confirmed:
         raise HTTPException(422, "Confirm that the person agreed to receive this call")
+    if body.channel == "web":
+        from ..services import web_calls
+
+        if m is None:
+            raise HTTPException(422, "An in-app call needs a merchant_id")
+        call = await web_calls.create_web_call(session, merchant=m, purpose=body.purpose, requested_by="ops",
+                                               context=body.context, lang=body.lang)
+        await session.commit()
+        return svc.call_dict(call, m)
     call = await svc.queue_call(session, purpose=body.purpose, requested_by="ops", merchant=m,
                                 to_number=body.to_number, context=body.context, lang=body.lang, enforce_hours=False)
     await session.commit()

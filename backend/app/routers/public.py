@@ -15,7 +15,8 @@ router = APIRouter(tags=["public"])
 @router.get("/health")
 async def health():
     return {"status": "ok", "auth_mode": settings.effective_auth_mode, "chain_mode": settings.chain_mode,
-            "llm": settings.llm_enabled, "stt": settings.llm_enabled, "demo_mode": settings.demo_mode}
+            "llm": settings.llm_enabled, "stt": settings.llm_enabled, "demo_mode": settings.demo_mode,
+            "min_pool_shops": settings.min_pool_shops}
 
 
 @router.get("/demo/accounts")

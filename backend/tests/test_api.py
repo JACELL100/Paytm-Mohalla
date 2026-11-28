@@ -27,7 +27,7 @@ async def me_id(c) -> str:
 async def test_public_endpoints(client):
     h = (await client.get("/health")).json()
     assert h == {"status": "ok", "auth_mode": "dev", "chain_mode": "off", "llm": False, "stt": False,
-                 "demo_mode": True}
+                 "demo_mode": True, "min_pool_shops": 5}
     accts = (await client.get("/demo/accounts")).json()
     assert [a["token"] for a in accts] == ["dev-merchant", "dev-distributor", "dev-ops"]
     for a in accts:

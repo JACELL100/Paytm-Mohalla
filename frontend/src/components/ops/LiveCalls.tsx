@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Headphones, PhoneOff, PhoneOutgoing, Radio, Sparkles } from "lucide-react";
+import { ArrowLeft, AudioLines, Headphones, Phone, PhoneOff, PhoneOutgoing, Radio, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/primitives";
@@ -48,6 +48,32 @@ function contextLine(c: Call) {
   return parts.join(" · ");
 }
 
+/** Ring the shop's app (web) or phone (pstn) with the same purpose and context as an earlier call. */
+async function redial(c: Call, channel: "web" | "pstn") {
+  if (!c.merchant) return;
+  const context = Object.fromEntries(Object.entries(c.context ?? {}).filter(([k]) => !["phone_fallback", "accepted_at", "hangup_requested"].includes(k)));
+  try {
+    const n = await api.placeCall({ purpose: c.purpose, merchant_id: c.merchant.id, lang: c.lang, context, channel });
+    toast(channel === "web" ? `Ringing ${c.merchant.name}'s app` : `Calling ${c.merchant.name}`, {
+      tone: "success",
+      body: channel === "web" ? "Full-screen incoming call in the Mohalla app. Unanswered after 30 s → no answer." : `Phone call queued to ${n.to_masked}.`,
+    });
+    void invalidate("ops:calls");
+  } catch (e) {
+    toast(channel === "web" ? "Couldn't ring the app" : "Couldn't place the call", { tone: "error", body: errorMessage(e) });
+  }
+}
+
+export function ChannelBadge({ call: c, className }: { call: Pick<Call, "channel">; className?: string }) {
+  const web = c.channel === "web";
+  return (
+    <span className={cn("inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium", web ? "bg-brand-soft text-brand-ink" : "bg-surface text-ink-2 hairline", className)}>
+      {web ? <AudioLines className="size-3.5" /> : <Phone className="size-3" />}
+      {web ? "In-app" : "Phone"}
+    </span>
+  );
+}
+
 export function useOpsCalls() {
   return useCallsList("ops:calls", () => api.calls({ limit: 25 }), 1200, 4000);
 }
@@ -86,7 +112,7 @@ export function LiveCalls({ focus, setFocus, onPlace }: { focus: CallFocus | nul
               )}
               {queued > 0 && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-2 tabular">+{queued} waiting</span>}
             </p>
-            <p className="text-[12.5px] text-ink-3">Mohalla Saathi (AI) on a real SIM · Hindi &amp; English · always says it&apos;s an AI</p>
+            <p className="text-[12.5px] text-ink-3">Mohalla Saathi (AI) on a real SIM or in the app · Hindi &amp; English · always says it&apos;s an AI</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -150,9 +176,16 @@ function Stage({ seed }: { seed: Call }) {
   const c = q.data ?? seed;
   const now = useWallClock();
   const [ending, setEnding] = useState(false);
+  const [redialing, setRedialing] = useState<"web" | "pstn" | null>(null);
   const active = isActive(c);
   const secs = callSeconds(c, now);
   const name = c.merchant?.name ?? "Direct number";
+  const offerPhone = c.channel === "web" && c.status === "no_answer" && c.context.phone_fallback === true;
+  const again = async (channel: "web" | "pstn") => {
+    setRedialing(channel);
+    await redial(c, channel);
+    setRedialing(null);
+  };
   const owner = c.merchant?.owner_name ?? c.to_masked;
   const ctx = contextLine(c);
   const thinking = agentThinking(c);
@@ -186,6 +219,7 @@ function Stage({ seed }: { seed: Call }) {
         <div className="relative flex flex-wrap items-center gap-2">
           <StatusPill status={c.status} />
           <span className="inline-flex h-6 items-center rounded-full bg-surface px-2.5 text-[12px] font-medium text-ink-2 hairline">{PURPOSE[c.purpose].en}</span>
+          <ChannelBadge call={c} />
           <span className="text-[12px] text-ink-3">{REQ[c.requested_by]}</span>
           <span className="ml-auto text-[12px] text-ink-3 tabular">{now ? relTime(c.created_at, now) : ""}</span>
         </div>
@@ -196,7 +230,7 @@ function Stage({ seed }: { seed: Call }) {
             <p className="truncate text-[26px] font-semibold leading-tight tracking-[-0.03em] text-ink">{name}</p>
             <p className="mt-0.5 truncate text-[14px] text-ink-2">
               {c.merchant ? `${owner} · ` : ""}
-              <span className="text-ink-3 tabular">{c.to_masked}</span>
+              <span className="text-ink-3 tabular">{c.channel === "web" ? "Mohalla app" : c.to_masked}</span>
               <span className="text-ink-3"> · {c.lang === "hi" ? "हिन्दी" : "English"}</span>
             </p>
           </div>
@@ -221,11 +255,22 @@ function Stage({ seed }: { seed: Call }) {
               </motion.p>
             </AnimatePresence>
           </div>
-          {active && (
+          {active ? (
             <Button size="sm" variant="danger" loading={ending} onClick={() => void end()}>
               <PhoneOff className="size-3.5" /> {c.status === "queued" ? "Cancel" : "End call"}
             </Button>
-          )}
+          ) : c.merchant ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              {offerPhone && (
+                <Button size="sm" variant="primary" loading={redialing === "pstn"} disabled={!!redialing} onClick={() => void again("pstn")}>
+                  <Phone className="size-3.5" /> Call by phone instead
+                </Button>
+              )}
+              <Button size="sm" variant="outline" loading={redialing === "web"} disabled={!!redialing} onClick={() => void again("web")}>
+                <AudioLines className="size-3.5" /> Call in app
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         <div className="relative mt-5 h-12">
@@ -288,9 +333,23 @@ function TranscriptEmpty({ call: c }: { call: Call }) {
           <PhoneOff className="mx-auto size-6 text-ink-3" />
         )}
         <p className="mt-3 text-[14px] font-medium text-ink-2">
-          {c.status === "queued" ? "Waiting for the phone line" : active ? `Waiting for ${c.merchant?.owner_name.split(" ")[0] ?? "them"} to pick up…` : "No conversation recorded"}
+          {c.status === "queued"
+            ? "Waiting for the phone line"
+            : active
+              ? `Waiting for ${c.merchant?.owner_name.split(" ")[0] ?? "them"} to pick up${c.channel === "web" ? " in the app" : ""}…`
+              : "No conversation recorded"}
         </p>
-        <p className="mt-1 text-[12.5px] text-ink-3">{active ? "Every word appears here the moment it's spoken." : c.status === "no_answer" ? "The shopkeeper didn't answer." : ""}</p>
+        <p className="mt-1 text-[12.5px] text-ink-3">
+          {active
+            ? "Every word appears here the moment it's spoken."
+            : c.status === "no_answer"
+              ? c.error === "Call declined"
+                ? "The shopkeeper declined the call in the app."
+                : c.context.phone_fallback === true
+                  ? "No answer in the app. They allow phone calls: try their phone."
+                  : "The shopkeeper didn't answer."
+              : ""}
+        </p>
       </div>
     </div>
   );
@@ -349,7 +408,7 @@ function RecentCalls({ calls, focusId, onPick }: { calls: Call[]; focusId: strin
                       {c.merchant && <p className="text-[12px] text-ink-3">{c.merchant.owner_name}</p>}
                     </td>
                     <td className="px-3 py-3 text-[13px] text-ink-2">{PURPOSE[c.purpose].en}</td>
-                    <td className="px-3 py-3 text-[12.5px] text-ink-3 tabular">{c.to_masked}</td>
+                    <td className="px-3 py-3 text-[12.5px] text-ink-3 tabular">{c.channel === "web" ? <ChannelBadge call={c} /> : c.to_masked}</td>
                     <td className="px-3 py-3 text-[13px] text-ink-2 tabular">{now ? relTime(c.created_at, now) : ""}</td>
                     <td className="px-3 py-3 text-[13px] text-ink-2 tabular">{secs != null ? fmtDur(secs) : "—"}</td>
                     <td className="py-3 pl-3 pr-6">{c.status === "completed" && c.outcome.choice ? <CallResult call={c} /> : <span className="text-[13px] text-ink-3">—</span>}</td>

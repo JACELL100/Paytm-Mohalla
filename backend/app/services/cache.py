@@ -40,6 +40,7 @@ class MerchantInfo:
     is_demo: bool
     onboarded_on: date
     sales_stability: float
+    is_simulated: bool = False
 
 
 @dataclass

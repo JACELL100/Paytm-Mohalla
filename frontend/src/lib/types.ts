@@ -10,6 +10,8 @@ export interface Health {
   llm: boolean;
   stt: boolean;
   demo_mode: boolean;
+  /** live mode: shops a pool needs (MIN_POOL_SHOPS) */
+  min_pool_shops?: number;
 }
 
 export interface DemoAccount {
@@ -56,12 +58,19 @@ export interface Merchant {
   h3_r8: string;
   lang: Lang;
   wallet_address: string;
+  area_name?: string;
+  h3_r7?: string;
+  is_simulated?: boolean;
 }
 
 export interface Distributor {
   id: string;
   name: string;
   wallet_address: string;
+  phone?: string | null;
+  coverage_h3?: string[];
+  categories?: string[];
+  is_simulated?: boolean;
 }
 
 export type TxKind =
@@ -184,6 +193,11 @@ export interface ForecastSummary {
   event: string | null;
   p50_daily_paise: number;
   need_cases: number | null;
+  /** real data: "your_sales" = from this shop's own sales, "estimate" = similar shops nearby */
+  basis?: "your_sales" | "estimate";
+  basis_days?: number;
+  explanation_hi?: string;
+  explanation_en?: string;
 }
 
 export interface PendingAction {
@@ -227,7 +241,9 @@ export interface ForecastDetail {
   label_hi: string;
   history: { day: string; value_paise: number }[];
   forecast: { day: string; p10_paise: number; p50_paise: number; p90_paise: number }[];
-  reason: { event: string; last_year_uplift: number; explanation_en: string; explanation_hi: string };
+  reason: { event: string; last_year_uplift: number; explanation_en: string; explanation_hi: string; basis?: "your_sales" | "estimate"; weather?: string | null; weather_source?: string };
+  basis?: "your_sales" | "estimate";
+  basis_days?: number;
 }
 
 export interface ConfirmResponse {
@@ -412,6 +428,19 @@ export interface PlaceCallBody {
   consent_confirmed?: boolean;
   lang?: Lang;
   context?: Record<string, unknown>;
+  /** "web" rings the merchant's app instead of their phone */
+  channel?: "pstn" | "web";
+}
+
+/** POST /m/web-call and POST /calls/{id}/web-accept: connect the browser to the agent with this. */
+export interface WebCallSession {
+  call: Call;
+  ws_url: string;
+  token: string;
+}
+export interface IncomingCall {
+  call: Call | null;
+  ring_seconds: number;
 }
 
 export interface OpsHex {

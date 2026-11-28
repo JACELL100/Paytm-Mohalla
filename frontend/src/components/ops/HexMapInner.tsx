@@ -53,9 +53,11 @@ export default function HexMapInner({ hexes, pools, dark }: { hexes: OpsHex[]; p
   const tiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const icons = useMemo(() => new Map(pools.map((p) => [p.id, pinIcon(p)])), [pools]);
   // Initial view fits the hex grid (Inner only mounts once hexes exist).
-  const [bounds] = useState(() =>
-    L.latLngBounds(hexes.flatMap((h) => h.boundary.map(([la, ln]) => L.latLng(la, ln)))),
-  );
+  const [bounds] = useState(() => {
+    const pts = [...hexes.flatMap((h) => h.boundary.map(([la, ln]) => L.latLng(la, ln))), ...pools.map((p) => L.latLng(p.center.lat, p.center.lng))];
+    // live mode can start with no shops at all: fall back to Marol, Andheri East
+    return pts.length ? L.latLngBounds(pts) : L.latLng(19.1136, 72.8797).toBounds(4000);
+  });
 
   return (
     <MapContainer

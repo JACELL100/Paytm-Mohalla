@@ -140,7 +140,14 @@ export function PoolsTable({ pools, now, onCall, onIssue }: { pools: Pool[] | un
             </tr>
           </thead>
           <tbody>
-            {pools
+            {pools && pools.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-5 pb-8 pt-4 text-center">
+                  <p className="text-[14px] font-medium text-ink-2">No pools yet</p>
+                  <p className="mt-0.5 text-[12.5px] text-ink-3">They appear when a distributor starts one from a scheme, or the pool engine finds enough nearby shops.</p>
+                </td>
+              </tr>
+            ) : pools
               ? pools.map((p, i) => <Row key={p.id} p={p} now={now} i={i} onCall={onCall} onIssue={onIssue} />)
               : Array.from({ length: 4 }).map((_, i) => (
                   <tr key={i}>

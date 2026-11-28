@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     demo_clock_rate: float = 1.0  # demo seconds per real second (0 freezes the clock)
     demo_pool_deadline_minutes: float = 3.0
     engine_pool_deadline_minutes: float = 120.0
+    # live mode (DEMO_MODE=false): real sign-ups only (see docs/API_CONTRACT.md "Live mode & onboarding")
+    min_pool_shops: int = 5  # pools need this many shops (stage pilot: 2); also the merchant privacy threshold
+    ops_emails: str = ""  # comma separated; these Supabase users become ops automatically
+    starter_credit_paise: int = 1_500_000  # Pool Credit limit for shops with no sales history yet (₹15,000)
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+    geo_user_agent: str = "Mohalla/1.0 (Paytm hackathon prototype; reverse geocoding for shop onboarding)"
     background_jobs: bool = True
     job_interval_seconds: float = 10.0
     relayer_interval_seconds: float = 0.5
@@ -74,6 +80,15 @@ class Settings(BaseSettings):
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_models: str = "nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free"
+    # web calls (browser <-> the same voice agent over a raw-PCM WebSocket; see calling/README.md)
+    web_call_secret: str | None = None  # HMAC key shared by the API (issues tokens) and the worker (checks them)
+    web_call_ws_url: str = "wss://agent.jacell.tech/web"  # what the browser connects to (the worker's /web)
+    web_call_ring_seconds: int = 30  # an in-app call nobody accepts -> no_answer after this
+    web_call_token_minutes: int = 10
+    # reminder calls (pool closing / delivery today / repayment tomorrow), run by the call worker only
+    call_scheduler: bool = False
+    call_scheduler_interval_seconds: float = 60.0
+    call_scheduler_max_per_tick: int = 5
 
     # chain
     chain_mode: str = "off"  # off | local | sepolia

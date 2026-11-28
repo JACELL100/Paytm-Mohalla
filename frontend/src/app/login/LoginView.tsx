@@ -15,6 +15,7 @@ import { Logo } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/primitives";
 import { Toaster, toast } from "@/components/ui/Toaster";
+import { newMockUserToken } from "@/lib/mock/flags";
 import type { DemoAccount, Health, Role } from "@/lib/types";
 
 const roleMeta: Record<Role, { icon: typeof Store; tint: string; ring: string; label: string; area: string }> = {
@@ -88,7 +89,11 @@ export function LoginView() {
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
             <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[40px]">Welcome to Mohalla</h1>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-              {supabaseMode ? "Sign in to your co-op, or jump into a demo account." : "Pick a demo account — each one opens its own screen. Open them in separate tabs to run the whole story."}
+              {health.data && !health.data.demo_mode
+                ? "Sign in or create an account. New here? You'll set up your shop or distributor company in about a minute."
+                : supabaseMode
+                  ? "Sign in to your co-op, or jump into a demo account."
+                  : "Pick a demo account — each one opens its own screen. Open them in separate tabs to run the whole story."}
             </p>
           </motion.div>
 
@@ -128,7 +133,22 @@ export function LoginView() {
               </div>
             )}
 
-            {health.data && !health.data.demo_mode && !supabaseMode && (
+            {health.data && !health.data.demo_mode && !supabaseMode && mocksEnabled() && (
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  const tok = newMockUserToken();
+                  (["merchant", "distributor", "ops"] as Role[]).forEach((r) => setDevToken(r, tok));
+                  clearQueries();
+                  router.push("/onboarding");
+                }}
+              >
+                Create a new account (mock) <ArrowRight className="size-4" />
+              </Button>
+            )}
+
+            {health.data && !health.data.demo_mode && !supabaseMode && !mocksEnabled() && (
               <p className="rounded-2xl bg-warn-soft p-4 text-[14px] text-ink-2">
                 Demo accounts are off and Supabase isn&apos;t configured in this build. Set <code className="font-mono text-[12px]">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
                 <code className="font-mono text-[12px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>.

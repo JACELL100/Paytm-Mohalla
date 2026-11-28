@@ -21,7 +21,7 @@ router = APIRouter(prefix="/demo", tags=["demo director"])
 
 def _demo_only():
     if not settings.demo_mode:
-        raise HTTPException(403, "Demo Director is off (DEMO_MODE=false)")
+        raise HTTPException(404, "Not found (live mode: the Demo Director is off)")
 
 
 class ClockBody(BaseModel):

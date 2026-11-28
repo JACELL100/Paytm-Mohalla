@@ -210,6 +210,13 @@ class ChainClient:
             raise
         return h, extra, {"merchant": acct.address}
 
+    def mint(self, ref: dict):
+        """tINR for a recorded top-up (test money or Paytm staging payment) to the merchant's wallet."""
+        from . import wallets
+
+        addr = wallets.address(int(ref["wallet_index"]))
+        return self.send(self.tinr.functions.mint(addr, int(ref["amount_paise"])), "mint"), [], {}
+
     def deliver(self, ref: dict):
         from . import wallets
 
@@ -361,6 +368,8 @@ async def process_chain(session: AsyncSession) -> int:
                 res = await asyncio.to_thread(c.refund, tx.ref)
             elif tx.kind == "attest":
                 res = await asyncio.to_thread(c.attest, tx.ref)
+            elif tx.kind == "mint" and tx.ref.get("topup_id"):  # (commit-side mints are `_extra` rows)
+                res = await asyncio.to_thread(c.mint, tx.ref)
             else:
                 raise RuntimeError(f"unknown kind {tx.kind}")
         except Exception as e:  # noqa: BLE001

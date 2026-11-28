@@ -127,8 +127,10 @@ async def queue_call(session: AsyncSession, *, purpose: str, requested_by: str, 
 
 
 async def cancel(session: AsyncSession, call: Call) -> Call:
-    if call.status in ("queued",):
-        call.status, call.updated_at = "cancelled", utcnow()
+    if call.status in ("queued",) or (call.channel == "web" and call.status in ("ringing", "dialing")):
+        call.status, call.updated_at = "cancelled", utcnow()  # (a web call not connected yet: nothing to hang up)
+        if call.channel == "web":
+            call.ended_at = call.updated_at
     elif call.status in ("dialing", "ringing", "in_call"):
         call.context = {**(call.context or {}), "hangup_requested": True}
         call.updated_at = utcnow()

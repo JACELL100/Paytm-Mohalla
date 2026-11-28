@@ -13,6 +13,8 @@ import type {
   IssueKind,
   IssueReportResponse,
   PlaceCallBody,
+  IncomingCall,
+  WebCallSession,
   ConfirmResponse,
   DemoClockResponse,
   DemoResetResponse,
@@ -183,7 +185,16 @@ export const api = {
   gateway: () => get<GatewayStatus>("/calls/gateway"),
   reportIssue: (b: { pool_id: string; kind: IssueKind; note: string; eta?: string }) => post<IssueReportResponse>("/d/issues", b),
   issues: () => get<Issue[]>("/d/issues"),
+
+  // in-app (web) calls: audio goes browser <-> call worker over WebSocket (src/lib/webcall)
+  webCall: () => post<WebCallSession>("/m/web-call"),
+  incomingCall: () => get<IncomingCall>("/m/incoming-call"),
+  webAccept: (id: string) => post<WebCallSession>(`/calls/${enc(id)}/web-accept`),
+  webDecline: (id: string) => post<Call>(`/calls/${enc(id)}/web-decline`),
 };
+
+/** Low-level request helper (used by lib/live.ts). */
+export { request as apiRequest };
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.detail;

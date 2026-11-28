@@ -151,6 +151,13 @@ export default function TrustPage() {
 
             <section className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
               <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("attestations")}</h2>
+              {d.attestations.length === 0 && (
+                <p className="mt-2 text-[13px] leading-relaxed text-ink-3">
+                  {lang === "hi"
+                    ? "अभी कोई सबूत नहीं — आपकी पहली pool delivery के बाद यहाँ on-chain attestation दिखेगा और score बढ़ेगा।"
+                    : "Nothing yet — after your first pool delivery an on-chain attestation appears here and your score grows."}
+                </p>
+              )}
               <ul className="mt-2">
                 {d.attestations.map((a, i) => {
                   const label = /deliver/i.test(a.kind)

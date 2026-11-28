@@ -33,6 +33,10 @@ export interface CallRec {
   end_ms: number;
   outcome: Call["outcome"];
   cancel_real: number | null;
+  /** in-app (web) call: rings the merchant's app; answered when they accept */
+  channel?: "pstn" | "web";
+  accepted_real?: number | null;
+  declined_real?: number | null;
 }
 export interface IssueRec {
   id: string;
@@ -62,6 +66,8 @@ const QUEUE_MS = 1000;
 const DIAL_MS = 1200;
 const RING_MS = 3000;
 const NO_ANSWER_MS = 9000;
+const WEB_RING_MS = 30000;
+const WEB_CONNECT_MS = 700;
 
 export const ISSUE_KINDS: Record<string, [string, string]> = {
   delayed: ["डिलीवरी में देरी", "delivery is delayed"],
@@ -94,10 +100,11 @@ export const mask = (n: string) => (n.length > 8 ? n.slice(0, -6) + "•••�
 /* ---------------------------------------------------------------- timeline */
 
 function timeline(c: CallRec) {
+  const web = c.channel === "web";
   const dial = c.start_real;
-  const ring = dial + DIAL_MS;
-  let answered: number | null = c.answer ? ring + c.ring_ms : null;
-  let end = answered != null ? answered + c.end_ms : ring + NO_ANSWER_MS;
+  const ring = web ? dial : dial + DIAL_MS;
+  let answered: number | null = web ? (c.accepted_real != null ? c.accepted_real + WEB_CONNECT_MS : null) : c.answer ? ring + c.ring_ms : null;
+  let end = answered != null ? answered + c.end_ms : web ? c.declined_real ?? ring + WEB_RING_MS : ring + NO_ANSWER_MS;
   let cancelled = false;
   let hungUp = false;
   if (c.cancel_real != null && c.cancel_real < end) {
@@ -124,6 +131,7 @@ function statusAt(c: CallRec, now: number): CallStatus {
   }
   if (now < t.dial) return "queued";
   if (now < t.ring) return "dialing";
+  if (c.channel === "web" && t.answered != null && now < t.answered) return "dialing"; // accepted, connecting
   if (t.answered == null) return now < t.end ? "ringing" : t.cancelled ? "cancelled" : "no_answer";
   if (now < t.answered) return "ringing";
   if (now < t.end) return "in_call";
@@ -131,7 +139,7 @@ function statusAt(c: CallRec, now: number): CallStatus {
 }
 
 function busyUntil(s: CallsState, now: number) {
-  return (s.calls ?? []).reduce((m, c) => Math.max(m, timeline(c).end), now);
+  return (s.calls ?? []).reduce((m, c) => (c.channel === "web" ? m : Math.max(m, timeline(c).end)), now);
 }
 
 /* ---------------------------------------------------------------- scripts */
@@ -353,10 +361,11 @@ function callView(s: CallsState, c: CallRec, merchants: MerchantLite[], withTurn
   const answeredAt = t.answered != null && now >= t.answered ? t.answered : null;
   const ended = ["completed", "no_answer", "cancelled", "failed"].includes(status);
   const out: Call = {
-    id: c.id, purpose: c.purpose, status, channel: "pstn", to_masked: mask(c.to), lang: c.lang,
+    id: c.id, purpose: c.purpose, status, channel: c.channel ?? "pstn", to_masked: c.channel === "web" ? "web" : mask(c.to), lang: c.lang,
     merchant: m ? { id: m.id, name: m.name, owner_name: m.owner_name } : null,
-    context: c.context, outcome: status === "completed" ? (t.hungUp ? { summary: "Ended early by Paytm Ops" } : c.outcome) : {},
-    error: null, attempts: status === "queued" ? 0 : 1, issue_id: c.issue_id, requested_by: c.requested_by,
+    context: webContext(s, c, status), outcome: status === "completed" ? (t.hungUp ? { summary: "Ended early by Paytm Ops" } : c.outcome) : {},
+    error: c.channel === "web" && status === "no_answer" ? (c.declined_real != null ? "Call declined" : "Not answered in the app") : null,
+    attempts: status === "queued" ? 0 : 1, issue_id: c.issue_id, requested_by: c.requested_by,
     created_at: iso(c.created_real), answered_at: answeredAt != null ? iso(answeredAt) : null,
     ended_at: ended ? iso(t.end) : null,
     duration_seconds: ended && answeredAt != null ? Math.round((t.end - answeredAt) / 1000) : null,
@@ -374,6 +383,35 @@ function callView(s: CallsState, c: CallRec, merchants: MerchantLite[], withTurn
     out.turns = turns;
   }
   return out;
+}
+
+function webContext(s: CallsState, c: CallRec, status: CallStatus) {
+  if (c.channel !== "web" || status !== "no_answer" || c.declined_real != null || !c.merchant_id) return c.context;
+  const ct = s.contacts?.[c.merchant_id];
+  return ct && ct.consent_at != null ? { ...c.context, phone_fallback: true } : c.context;
+}
+
+/** An in-app call: the merchant started it (accepted at once) or it rings their app (ops / system). */
+function webCall(s: CallsState, o: { purpose: CallPurpose; requested_by: Call["requested_by"]; merchant: MerchantLite; context?: Record<string, unknown>; lang?: Lang; extra?: { cola?: { committed: number; target: number } } }): CallRec {
+  if (!PURPOSES.includes(o.purpose)) throw new CallError(422, `purpose must be one of ${PURPOSES.join(", ")}`);
+  const now = Date.now();
+  const live = liveWeb(s, o.merchant.id, now);
+  if (live) {
+    if (o.requested_by === "merchant" && statusAt(live, now) === "ringing") live.accepted_real = now;
+    return live;
+  }
+  const lang = o.lang ?? s.contacts?.[o.merchant.id]?.lang ?? o.merchant.lang ?? "hi";
+  const sc = buildScript(o.purpose, { first: o.merchant.owner_name.split(" ")[0], lang }, o.context ?? {}, "wait", o.extra);
+  const rec: CallRec = {
+    id: newId(), merchant_id: o.merchant.id, to: "web", purpose: o.purpose, lang, context: o.context ?? {}, issue_id: null,
+    requested_by: o.requested_by, created_real: now, start_real: now, ring_ms: 0, answer: true, script: sc.script, end_ms: sc.end_ms,
+    outcome: sc.outcome, cancel_real: null, channel: "web", accepted_real: o.requested_by === "merchant" ? now : null, declined_real: null,
+  };
+  (s.calls ??= []).push(rec);
+  return rec;
+}
+function liveWeb(s: CallsState, merchantId: string, now: number) {
+  return (s.calls ?? []).find((c) => c.channel === "web" && c.merchant_id === merchantId && ["ringing", "dialing", "in_call"].includes(statusAt(c, now)));
 }
 
 function issueView(s: CallsState, i: IssueRec, merchants: MerchantLite[]) {
@@ -461,6 +499,42 @@ export function routeCalls(env: CallsEnv): any {
     c
       ? { phone: c.phone, phone_masked: mask(c.phone), consent: c.consent_at != null, consent_at: c.consent_at ? iso(c.consent_at) : null, lang: c.lang }
       : { phone: null, phone_masked: null, consent: false, consent_at: null, lang: "hi" as Lang };
+
+  /* in-app (web) calls: no audio in mock mode, the scripted conversation plays as captions */
+  const webSession = (c: CallRec) => ({ call: callView(s, c, merchants, false), ws_url: "mock://web", token: "mock" });
+  if (M("POST", "/m/web-call")) {
+    need("merchant");
+    const m = findM(me.merchant_id);
+    if (!m) throw new CallError(404, "Merchant not found");
+    return webSession(webCall(s, { purpose: "assist", requested_by: "merchant", merchant: m, extra: { cola: env.colaStatus() } }));
+  }
+  if (M("GET", "/m/incoming-call")) {
+    need("merchant");
+    const now = Date.now();
+    const c = (s.calls ?? []).find((x) => x.channel === "web" && x.merchant_id === me.merchant_id && statusAt(x, now) === "ringing");
+    return { call: c ? callView(s, c, merchants, false) : null, ring_seconds: WEB_RING_MS / 1000 };
+  }
+  const accepting = M("POST", "/calls/:id/web-accept");
+  if ((a = accepting ?? M("POST", "/calls/:id/web-decline"))) {
+    need("merchant");
+    const c = (s.calls ?? []).find((x) => x.id === a!.id && x.merchant_id === me.merchant_id);
+    if (!c) throw new CallError(404, "Call not found");
+    if (c.channel !== "web") throw new CallError(409, "This isn't an in-app call");
+    const st = statusAt(c, Date.now());
+    if (accepting) {
+      if (st !== "ringing" && st !== "dialing") throw new CallError(409, "This call has already ended");
+      if (st === "ringing") c.accepted_real = Date.now();
+      return webSession(c);
+    }
+    if (st === "ringing") c.declined_real = Date.now();
+    return callView(s, c, merchants, false);
+  }
+  if (M("POST", "/calls") && body?.channel === "web") {
+    need("ops");
+    const m = findM(body?.merchant_id);
+    if (!m) throw new CallError(body?.merchant_id ? 404 : 422, body?.merchant_id ? "Merchant not found" : "An in-app call needs a merchant_id");
+    return callView(s, webCall(s, { purpose: body?.purpose ?? "assist", requested_by: "ops", merchant: m, context: body?.context ?? {}, lang: body?.lang, extra: { cola: env.colaStatus() } }), merchants, false);
+  }
 
   if (M("GET", "/m/contact")) {
     need("merchant");

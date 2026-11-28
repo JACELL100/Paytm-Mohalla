@@ -6,6 +6,7 @@ import { RoleGate, useMe } from "@/components/RoleGate";
 import { PhoneFrame } from "@/components/merchant/PhoneFrame";
 import { TabBar } from "@/components/merchant/TabBar";
 import { Toaster } from "@/components/ui/Toaster";
+import { WebCallLayer } from "@/components/webcall/WebCallLayer";
 import { Skeleton } from "@/components/ui/primitives";
 import { LangProvider, readStoredLang } from "@/lib/i18n";
 import { api } from "@/lib/api";
@@ -29,6 +30,7 @@ function MerchantShell({ children }: { children: React.ReactNode }) {
       </div>
       <TabBar />
       <div id="m-overlay" className="pointer-events-none absolute inset-0 z-[60]" />
+      <WebCallLayer />
       <Toaster contained />
     </LangProvider>
   );

@@ -4,6 +4,8 @@
     python -m app.calling.fake_caller --create --serve --say "मैं इंतज़ार करूँगा।"
     # talk to an agent that's already running (python -m app.calling) about an existing call
     python -m app.calling.fake_caller --call-id <calls.id> --say "पैसे वापस कर दो।"
+    # play the merchant's browser instead (an in-app call over /web, with a signed token)
+    python -m app.calling.fake_caller --create --web --purpose assist --serve --port 9111
 
 Streams real-time 20 ms frames (silence between utterances, like a phone line), waits for the agent to
 finish speaking before each utterance, saves a stereo WAV (left = caller, right = agent) and prints the
@@ -36,7 +38,7 @@ DEFAULT_SAY = {
 }
 
 
-async def create_call(purpose: str, merchant_id: str | None, lang: str) -> uuid.UUID:
+async def create_call(purpose: str, merchant_id: str | None, lang: str, web: bool = False) -> uuid.UUID:
     from sqlalchemy import select
 
     from ..core.db import SessionLocal
@@ -67,8 +69,10 @@ async def create_call(purpose: str, merchant_id: str | None, lang: str) -> uuid.
             issue_id = issue.id
             ctx = {**ctx, "issue_kind": "delayed", "note": issue.note, "eta": issue.eta, "cases": 6}
         # status 'ringing' (not 'queued') so a running worker doesn't also dial it
-        call = Call(merchant_id=m.id, to_number="+919000000001", purpose=purpose, lang=lang, context=ctx,
-                    issue_id=issue_id, requested_by="ops", status="ringing", attempts=1, created_at=now, updated_at=now)
+        call = Call(merchant_id=m.id, to_number="web" if web else "+919000000001", purpose=purpose, lang=lang,
+                    context=ctx, issue_id=issue_id, requested_by="merchant" if web else "ops",
+                    channel="web" if web else "pstn", status="dialing" if web else "ringing", attempts=1,
+                    created_at=now, updated_at=now)
         s.add(call)
         await s.commit()
         print(f"created {purpose} call {call.id} for {m.name} ({m.owner_name})" + (f", issue {issue_id}" if issue_id else ""))
@@ -100,7 +104,7 @@ async def report(call_id: uuid.UUID) -> dict:
 
 
 async def talk(url: str, call_id: uuid.UUID, says: list[str], voice: str, out: Path, hello: bool,
-               barge: bool) -> list[float]:
+               barge: bool, token: str | None = None) -> list[float]:
     from websockets.asyncio.client import connect
 
     utts = []
@@ -117,11 +121,14 @@ async def talk(url: str, call_id: uuid.UUID, says: list[str], voice: str, out: P
     latencies: list[float] = []
 
     async with connect(url, compression=None, max_size=2 ** 22) as ws:
-        await ws.send(json.dumps({"type": "start", "callId": f"fake-{uuid.uuid4().hex[:8]}", "direction": "outgoing",
-                                  "remoteNumber": "+919000000001", "deviceId": "fake-caller",
-                                  "mohallaCallId": str(call_id),
-                                  "format": {"encoding": "pcm_s16le", "sampleRate": 16000, "channels": 1,
-                                             "frameMs": 20}}))
+        if token is not None:  # the browser's start message (in-app call)
+            await ws.send(json.dumps({"type": "start", "mohallaCallId": str(call_id), "token": token}))
+        else:
+            await ws.send(json.dumps({"type": "start", "callId": f"fake-{uuid.uuid4().hex[:8]}",
+                                      "direction": "outgoing", "remoteNumber": "+919000000001",
+                                      "deviceId": "fake-caller", "mohallaCallId": str(call_id),
+                                      "format": {"encoding": "pcm_s16le", "sampleRate": 16000, "channels": 1,
+                                                 "frameMs": 20}}))
 
         async def receiver():
             try:
@@ -138,7 +145,10 @@ async def talk(url: str, call_id: uuid.UUID, says: list[str], voice: str, out: P
                         state["last_rx"] = now
                         state["rx_bytes"] += len(msg)
                     else:
-                        if json.loads(msg).get("type") == "clear":
+                        kind = json.loads(msg).get("type")
+                        if kind in ("stop", "error"):
+                            print(f"    agent sent {msg}")
+                        if kind == "clear":
                             state["clears"] += 1
                             # drop what hadn't played yet
                             kept = []
@@ -235,9 +245,9 @@ async def main(a) -> int:
     if a.create and not settings.is_sqlite and not a.allow_remote:
         print("refusing --create on a non-SQLite database (pass --allow-remote if you really mean it)")
         return 2
-    call_id = await create_call(a.purpose, a.merchant_id, a.lang) if a.create else uuid.UUID(a.call_id)
+    call_id = await create_call(a.purpose, a.merchant_id, a.lang, a.web) if a.create else uuid.UUID(a.call_id)
     server = None
-    url = a.url or f"ws://127.0.0.1:{a.port or settings.call_agent_port}/agent"
+    url = a.url or f"ws://127.0.0.1:{a.port or settings.call_agent_port}/{'web' if a.web else 'agent'}"
     if a.serve:
         from . import agent
 
@@ -248,7 +258,12 @@ async def main(a) -> int:
         async with db.SessionLocal() as s:
             purpose = (await s.get(Call, call_id)).purpose
         says = a.say or DEFAULT_SAY.get(purpose, ["हाँ जी।"])
-        lat = await talk(url, call_id, says, a.voice, Path(a.out), a.hello, a.barge)
+        token = None
+        if a.web:
+            from ..services.web_calls import make_token
+
+            token = make_token(call_id)
+        lat = await talk(url, call_id, says, a.voice, Path(a.out), a.hello, a.barge, token)
         await asyncio.sleep(1.0)  # let the agent flush its last DB writes
         await report(call_id)
         if lat:
@@ -278,6 +293,7 @@ def cli() -> None:
     ap.add_argument("--out", default="fake_call.wav", help="stereo WAV: left = caller, right = agent")
     ap.add_argument("--hello", action="store_true", help="say 'hello?' while the opening line plays")
     ap.add_argument("--barge", action="store_true", help="start the first utterance while the agent is talking")
+    ap.add_argument("--web", action="store_true", help="be the merchant's browser: /web path, signed token")
     ap.add_argument("--allow-remote", action="store_true")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()

@@ -22,6 +22,8 @@ import type {
   TxStatus,
 } from "../types";
 import { CallError, ensureCalls, NOT_MINE, routeCalls, type CallsState } from "./calls";
+import { LIVE_NOT_MINE, routeLive, routeLivePublic, type LiveCtx } from "./live";
+import { DATA_NOT_MINE, decorateData, routeData } from "./data";
 
 export class MockError extends Error {
   constructor(public status: number, public detail: string) {
@@ -461,6 +463,7 @@ export async function mockRequest(method: string, rawPath: string, body: any, to
   let result: any;
   try {
     result = await route(s, method, path, query, body, token);
+    result = decorateData(path, method, result, s, token, demoNow(s)); // real data: forecast basis
   } catch (e) {
     if (e instanceof CallError) throw new MockError(e.status, e.detail);
     throw e;
@@ -486,6 +489,14 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
   let a: Record<string, string> | null;
   const now = demoNow(s);
 
+  /* live mode & onboarding — see ./live.ts */
+  const liveCtx: LiveCtx = {
+    s, method, path, M, query, body, token, now,
+    h: { poolView, visible, poolPrice, addTx: addTx as LiveCtx["h"]["addTx"], txRef, newId, randHex, iso, error: (st, d) => new MockError(st, d) },
+  };
+  const livePublic = routeLivePublic(liveCtx);
+  if (livePublic !== LIVE_NOT_MINE) return livePublic;
+
   /* public */
   if (M("GET", "/health"))
     return { status: "ok", auth_mode: "dev", chain_mode: "sepolia", llm: false, stt: false, demo_mode: true };
@@ -504,6 +515,8 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
     ];
 
   const me = profileFor(s, token);
+  const liveResult = routeLive(liveCtx, me);
+  if (liveResult !== LIVE_NOT_MINE) return liveResult;
 
   /* phone calls (AI calling agent) — see ./calls.ts */
   const callsResult = routeCalls({
@@ -525,6 +538,10 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
     },
   });
   if (callsResult !== NOT_MINE) return callsResult;
+
+  /* real data (statements, sales entry, bills, test top-up) — see ./data.ts */
+  const dataResult = routeData(liveCtx, me);
+  if (dataResult !== DATA_NOT_MINE) return dataResult;
 
   /* profile */
   if (M("GET", "/me")) return meResp(s, me);

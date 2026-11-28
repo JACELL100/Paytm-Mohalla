@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Moon, Sun } from "lucide-react";
+import { Cpu, LogOut, Moon, Sprout, Sun } from "lucide-react";
 import { RoleGate } from "@/components/RoleGate";
 import { Logo } from "@/components/ui/Logo";
 import { Skeleton } from "@/components/ui/primitives";
@@ -15,6 +15,12 @@ import { mocksEnabled } from "@/lib/config";
 import { cn, fmtDemoTime } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import type { Health } from "@/lib/types";
+import { SimulationBadge, useLiveMode } from "@/components/ui/SimulationBadge";
+import { Button } from "@/components/ui/Button";
+import { toast } from "@/components/ui/Toaster";
+import { errorMessage } from "@/lib/api";
+import { liveApi } from "@/lib/live";
+import { invalidate } from "@/lib/query";
 import { DemoDirector } from "./DemoDirector";
 import { GmvChart } from "./GmvChart";
 import { HexMap } from "./HexMap";
@@ -79,7 +85,8 @@ function Header({ dark, toggle }: { dark: boolean; toggle: () => void }) {
         <div className="flex items-center gap-3">
           <Logo size={28} />
           <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[11.5px] font-semibold tracking-wide text-brand-ink">OPS</span>
-          <span className="hidden text-[13px] text-ink-3 md:inline">Built for Paytm merchants · Marol cluster</span>
+          <SimulationBadge />
+          <span className="hidden text-[13px] text-ink-3 md:inline">{health.data && !health.data.demo_mode ? "Live · real shops only" : "Built for Paytm merchants · Marol cluster"}</span>
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2.5 rounded-full bg-surface-2 py-1.5 pl-3 pr-3.5 hairline sm:flex" aria-live="off">
@@ -87,7 +94,7 @@ function Header({ dark, toggle }: { dark: boolean; toggle: () => void }) {
               <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-60" />
               <span className="relative size-2 rounded-full bg-ok" />
             </span>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Demo time</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">{health.data && !health.data.demo_mode ? "India time" : "Demo time"}</span>
             <span className="text-[13px] font-medium text-ink tabular">{now ? fmtDemoTime(new Date(now).toISOString()) : "—"}</span>
           </div>
           <PhoneLinePill />
@@ -117,6 +124,7 @@ function Header({ dark, toggle }: { dark: boolean; toggle: () => void }) {
 
 function Console({ dark }: { dark: boolean }) {
   const now = useDemoNow();
+  const live = useLiveMode();
   const kpis = useQuery("ops:kpis", api.opsKpis, { interval: 3000 });
   const pools = useQuery("ops:pools", api.opsPools, { interval: 3000 });
   const txs = useQuery("ops:txs", api.opsTxs, { interval: 3000 });
@@ -130,9 +138,29 @@ function Console({ dark }: { dark: boolean }) {
     <main className="pb-32">
       <section className="mx-auto max-w-[1600px] px-6 pt-8">
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
-          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink">Neighbourhood command centre</h1>
-          <p className="mt-1 text-[14px] text-ink-2">Pooled demand, escrowed money and credit — live across Marol, Andheri East.</p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink">Neighbourhood command centre</h1>
+              <p className="mt-1 text-[14px] text-ink-2">
+                {live ? "Real sign-ups, real pools, real escrow — nothing on this screen is simulated." : "Pooled demand, escrowed money and credit — live across Marol, Andheri East."}
+              </p>
+            </div>
+            {live && <RunEngineButton />}
+          </div>
         </motion.div>
+        {live && kpis.data && kpis.data.merchants === 0 && kpis.data.active_pools === 0 && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-5 flex items-start gap-3 rounded-3xl border border-dashed border-line-strong bg-surface/60 p-5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+              <Sprout className="size-5" />
+            </span>
+            <div>
+              <p className="text-[15px] font-semibold text-ink">Waiting for the first real shops</p>
+              <p className="mt-0.5 max-w-2xl text-[13.5px] text-ink-2">
+                Live mode shows only real sign-ups. Shops and distributors appear here as they onboard; pools appear when a distributor starts one or the pool engine finds a match.
+              </p>
+            </div>
+          </motion.div>
+        )}
         <div className="mt-6">
           <KpiTiles kpis={kpis.data} />
         </div>
@@ -166,7 +194,7 @@ function Console({ dark }: { dark: boolean }) {
         Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">OpenStreetMap contributors</a> · Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">Open-Meteo.com</a> · Map tiles © OpenStreetMap
       </footer>
 
-      <DemoDirector pools={pools.data} onCallsStarted={toCalls} />
+      {live === false && <DemoDirector pools={pools.data} onCallsStarted={toCalls} />}
       <PlaceCallModal
         prefill={place}
         onClose={() => setPlace(null)}
@@ -177,6 +205,34 @@ function Console({ dark }: { dark: boolean }) {
       />
       <ReportIssueModal pool={issuePool} onClose={() => setIssuePool(null)} />
     </main>
+  );
+}
+
+function RunEngineButton() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      loading={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const r = await liveApi.runPoolEngine();
+          const n = r.created.length;
+          toast(n ? `Pool engine opened ${n} ${n === 1 ? "pool" : "pools"}` : "No new pools right now", {
+            body: n ? r.created.map((p) => `${p.sku.emoji} ${p.sku.name}`).join(" · ") : "Needs enough real shops inside a distributor's coverage with an active scheme.",
+            tone: n ? "join" : "info",
+          });
+          void invalidate("ops:");
+        } catch (e) {
+          toast("Pool engine failed", { body: errorMessage(e), tone: "error" });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {!busy && <Cpu className="size-4" />} Run pool engine
+    </Button>
   );
 }
 

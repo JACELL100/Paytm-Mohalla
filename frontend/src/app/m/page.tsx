@@ -15,6 +15,9 @@ import { ForecastCard, ForecastSheet } from "@/components/merchant/Forecast";
 import { MiniProgress, TrustRing } from "@/components/merchant/bits";
 import { LangToggle, SignOutButton } from "@/components/merchant/MHeader";
 import { CallMeRow, LiveCallCard } from "@/components/merchant/calls";
+import { EmptyPools } from "@/components/merchant/EmptyPools";
+import { SimulationBadge } from "@/components/ui/SimulationBadge";
+import { RealDataRow, TopupButton } from "@/components/data/HomeBits";
 import type { HomeResponse, Pool } from "@/lib/types";
 
 const rise = {
@@ -37,7 +40,10 @@ export default function MerchantHome() {
     <div className="px-4">
       <header className="flex items-start justify-between px-1 pb-4 pt-4">
         <div className="min-w-0">
-          <p className="text-[13px] text-ink-3">{h?.merchant.name ?? " "}</p>
+          <p className="flex items-center gap-2 text-[13px] text-ink-3">
+            <span className="truncate">{h?.merchant.name ?? " "}</span>
+            <SimulationBadge compact />
+          </p>
           <h1 className="mt-0.5 text-[26px] font-semibold leading-tight tracking-[-0.03em] text-ink">
             {greet}, {first} {t("ji")}
           </h1>
@@ -114,7 +120,14 @@ export default function MerchantHome() {
             </motion.section>
           )}
 
+          {h.invites.length === 0 && h.active_pools.length === 0 && (
+            <motion.div custom={2} variants={rise}>
+              <EmptyPools first={h.savings.pools_joined === 0} />
+            </motion.div>
+          )}
+
           {/* forecasts */}
+          {h.forecasts.length > 0 && (
           <motion.section custom={4} variants={rise}>
             <h2 className="mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("this_week")}</h2>
             <div className="no-scrollbar -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1">
@@ -123,6 +136,11 @@ export default function MerchantHome() {
               ))}
             </div>
           </motion.section>
+          )}
+
+          <motion.div custom={5} variants={rise}>
+            <RealDataRow />
+          </motion.div>
 
           <motion.div custom={5} variants={rise}>
             <CallMeRow />
@@ -140,7 +158,7 @@ export default function MerchantHome() {
                 </p>
               </div>
             </div>
-            <span className={cn("text-[12px] text-ink-3", lang === "hi" && "lang-hi")}>{lang === "hi" ? "Paytm से जुड़ा" : "Linked to Paytm"}</span>
+            <TopupButton />
           </motion.div>
         </motion.div>
       )}

@@ -137,6 +137,8 @@ async def restore(session: AsyncSession) -> dict | None:
                     if is_ts:
                         v = v + delta
                 new_row[name] = v
+            if t.name == "pools":  # a snapshot only ever holds the seeded sandbox
+                new_row["is_simulated"] = True
             if t.name == "chain_txs":
                 new_row.update(status="pending", tx_hash=None, error=None, attempts=0, next_attempt_at=None,
                                updated_at=new_row["created_at"])
