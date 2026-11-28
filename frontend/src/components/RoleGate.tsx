@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { clearDevToken, getToken, homeFor } from "@/lib/auth";
+import { setMockFlag } from "@/lib/config";
 import { useQuery } from "@/lib/query";
 import type { MeResponse, Role } from "@/lib/types";
 
@@ -51,9 +52,20 @@ export function RoleGate({ role, children, fallback }: { role: Role; children: R
         <div className="max-w-xs">
           <p className="text-[17px] font-semibold text-ink">Can’t load your profile</p>
           <p className="mt-1.5 text-[14px] text-ink-2">{me.error instanceof Error ? me.error.message : "Server unreachable"}</p>
-          <button onClick={() => void me.refresh()} className="mt-5 h-10 rounded-full bg-navy px-5 text-sm font-medium text-white">
-            Try again
-          </button>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <button onClick={() => void me.refresh()} className="h-10 rounded-full bg-navy px-5 text-sm font-medium text-white">
+              Try again
+            </button>
+            <button
+              onClick={() => {
+                setMockFlag(true);
+                window.location.reload();
+              }}
+              className="h-10 rounded-full bg-surface-2 px-5 text-sm font-medium text-ink hairline"
+            >
+              Use offline demo
+            </button>
+          </div>
         </div>
       </div>
     );

@@ -29,12 +29,19 @@ function nextParam(): string | null {
   return n && n.startsWith("/") && !n.startsWith("//") ? n : null;
 }
 
+const FALLBACK_ACCOUNTS: DemoAccount[] = [
+  { token: "dev-merchant", role: "merchant", display_name: "Ramesh Gupta", subtitle: "Ramesh General Store · kirana · Marol" },
+  { token: "dev-distributor", role: "distributor", display_name: "Shree Ganesh Distributors", subtitle: "Cold drinks, snacks & dairy · Andheri East" },
+  { token: "dev-ops", role: "ops", display_name: "Paytm Ops", subtitle: "Mohalla ops console + Demo Director" },
+];
+
 export function LoginView() {
   const router = useRouter();
   const health = useQuery<Health>("health", api.health, { staleMs: 10000 });
   const accounts = useQuery<DemoAccount[]>(health.data?.demo_mode ? "demo-accounts" : null, api.demoAccounts);
   const [busy, setBusy] = useState<string | null>(null);
   const supabaseMode = health.data?.auth_mode === "supabase" && SUPABASE_ENABLED;
+  const offline = !!health.error && !health.data;
 
   // Returning from OAuth or already signed in with Supabase → route by role.
   useEffect(() => {
@@ -50,7 +57,12 @@ export function LoginView() {
       } catch (e) {
         if (alive) {
           setBusy(null);
-          toast("Couldn't load your profile", { body: errorMessage(e), tone: "error" });
+          if (e instanceof Error && /401|expired|invalid/i.test(e.message)) {
+            const sb = getSupabase();
+            if (sb) await sb.auth.signOut();
+          } else {
+            toast("Couldn't load your profile", { body: errorMessage(e), tone: "error" });
+          }
         }
       }
     })();
@@ -61,6 +73,7 @@ export function LoginView() {
 
   const pickDemo = (a: DemoAccount) => {
     setBusy(a.token);
+    if (offline) setMockFlag(true);
     setDevToken(a.role, a.token);
     clearQueries();
     const n = nextParam();
@@ -68,7 +81,7 @@ export function LoginView() {
     router.push(target);
   };
 
-  const offline = !!health.error && !health.data;
+  const demoList = health.data?.demo_mode ? (accounts.data ?? []) : offline ? FALLBACK_ACCOUNTS : [];
 
   return (
     <main className="relative grid min-h-dvh grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
@@ -107,11 +120,11 @@ export function LoginView() {
 
             {supabaseMode && <SupabaseForm onBusy={setBusy} busy={busy} />}
 
-            {health.data?.demo_mode && (
-              <div className={cn(supabaseMode && "mt-8")}>
-                {supabaseMode && (
+            {(health.data?.demo_mode || offline) && (
+              <div className={cn((supabaseMode || offline) && "mt-6")}>
+                {(supabaseMode || offline) && (
                   <div className="mb-4 flex items-center gap-3 text-[12px] font-medium uppercase tracking-[0.08em] text-ink-3">
-                    <span className="h-px flex-1 bg-line" /> Demo accounts <span className="h-px flex-1 bg-line" />
+                    <span className="h-px flex-1 bg-line" /> {offline ? "Instant offline demo" : "Demo accounts"} <span className="h-px flex-1 bg-line" />
                   </div>
                 )}
                 <motion.ul
@@ -120,12 +133,12 @@ export function LoginView() {
                   animate="show"
                   variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.1 } } }}
                 >
-                  {(accounts.data ?? []).map((a) => (
+                  {demoList.map((a) => (
                     <motion.li key={a.token} variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 28 } } }}>
                       <DemoCard account={a} busy={busy === a.token} disabled={!!busy} onPick={() => pickDemo(a)} />
                     </motion.li>
                   ))}
-                  {accounts.loading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-[84px]" />)}
+                  {health.data?.demo_mode && accounts.loading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-[84px]" />)}
                 </motion.ul>
               </div>
             )}
@@ -341,77 +354,44 @@ function GoogleG() {
   );
 }
 
-/** Left brand panel: deep navy with a quiet constellation of shops joining one pool. */
+/** Left brand panel: Diorama composite featuring the Marol street plate & 3D Paytm AI Soundbox. */
 function BrandPanel() {
-  const dots = Array.from({ length: 26 }, (_, i) => {
-    const a = (i / 26) * Math.PI * 2 + (i % 3) * 0.4;
-    const r = 120 + ((i * 37) % 90);
-    return { x: Math.round(200 + Math.cos(a) * r), y: Math.round(200 + Math.sin(a) * r * 0.82), d: (i % 7) * 0.35 };
-  });
   return (
-    <aside className="relative hidden overflow-hidden bg-[#00173a] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
-      <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_30%_20%,rgba(0,186,242,0.28),transparent_60%),radial-gradient(60%_50%_at_80%_90%,rgba(61,90,254,0.25),transparent_60%)]" />
-      <div className="relative">
+    <aside className="relative hidden overflow-hidden bg-[#040B1A] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <img
+        src="/art/hero-bg.webp"
+        alt=""
+        role="presentation"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(4,11,26,0.9)_0%,rgba(4,11,26,0.55)_50%,rgba(4,11,26,0.96)_100%)]"
+      />
+      <div className="relative z-10">
         <Link href="/" className="inline-flex items-center gap-2.5">
           <Logo size={30} wordmark={false} />
-          <span className="text-[19px] font-semibold tracking-[-0.02em]">
-            <span className="font-bold">Pay<span className="text-[#22C6FF]">tm</span></span> Mohalla
+          <span className="font-display text-[19px] font-semibold tracking-[-0.02em]">
+            <span className="font-bold">Pay<span className="text-[#00BAF2]">tm</span></span> Mohalla
           </span>
         </Link>
       </div>
-      <div className="relative mx-auto w-full max-w-[420px]">
-        <svg viewBox="0 0 400 400" className="w-full" aria-hidden>
-          {dots.map((d, i) => (
-            <g key={i}>
-              <motion.line
-                x1={d.x}
-                y1={d.y}
-                x2={200}
-                y2={200}
-                stroke="rgba(0,186,242,0.35)"
-                strokeWidth={1}
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: [0, 1, 1], opacity: [0, 0.8, 0] }}
-                transition={{ duration: 3.6, delay: d.d + 0.6, repeat: Infinity, repeatDelay: 2.4, ease: "easeInOut" }}
-              />
-              <motion.circle
-                cx={d.x}
-                cy={d.y}
-                r={3.2}
-                fill="#7fdcff"
-                animate={{ opacity: [0.35, 1, 0.35], scale: [1, 1.35, 1] }}
-                transition={{ duration: 2.8, delay: d.d, repeat: Infinity, ease: "easeInOut" }}
-                style={{ transformOrigin: `${d.x}px ${d.y}px` }}
-              />
-            </g>
-          ))}
-          <circle cx="200" cy="200" r="46" fill="rgba(0,186,242,0.12)" stroke="rgba(0,186,242,0.5)" />
-          <motion.circle
-            cx="200"
-            cy="200"
-            r="46"
-            fill="none"
-            stroke="#22C6FF"
-            strokeWidth="4"
-            strokeLinecap="round"
-            transform="rotate(-90 200 200)"
-            initial={{ pathLength: 0.67 }}
-            animate={{ pathLength: [0.67, 1, 1, 0.67] }}
-            transition={{ duration: 6, repeat: Infinity, times: [0, 0.45, 0.85, 1], ease: "easeInOut" }}
-          />
-          <text x="200" y="198" textAnchor="middle" fill="white" fontSize="20" fontWeight="600" letterSpacing="-0.5">
-            40
-          </text>
-          <text x="200" y="216" textAnchor="middle" fill="rgba(255,255,255,0.6)" fontSize="10">
-            cases · 6% slab
-          </text>
-        </svg>
+      <div className="relative z-10 mx-auto flex w-full max-w-[380px] items-center justify-center">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute size-72 rounded-full bg-[radial-gradient(closest-side,rgba(0,186,242,0.3),transparent_70%)]"
+        />
+        <img
+          src="/art/hero-soundbox.png"
+          alt="Paytm AI Soundbox diorama"
+          className="relative w-full max-w-[320px] object-contain drop-shadow-[0_28px_40px_rgba(0,0,0,0.7)]"
+        />
       </div>
-      <div className="relative max-w-md">
-        <p className="text-[28px] font-semibold leading-[1.15] tracking-[-0.03em]">
+      <div className="relative z-10 max-w-md">
+        <p className="font-display text-[28px] font-bold leading-[1.12] tracking-[-0.03em]">
           One kirana is small. Fifty kiranas on one street buy like a supermarket chain.
         </p>
-        <p className="mt-4 text-[15px] text-white/60">एक दुकान छोटी है। पूरा मोहल्ला मिलकर बड़ा है।</p>
+        <p className="lang-hi mt-3 text-[15px] text-[#7CE0FF]">एक दुकान छोटी है। पूरा मोहल्ला मिलकर बड़ा है।</p>
       </div>
     </aside>
   );
