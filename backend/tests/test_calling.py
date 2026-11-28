@@ -559,3 +559,15 @@ async def test_agent_hangs_up_on_unknown_or_finished_call(client, fake_tts):
     await ws.inbox.put(json.dumps({"type": "start", "mohallaCallId": str(cid)}))
     await asyncio.wait_for(agent_mod.CallSession(ws).run(), 5)
     assert ws.closed.is_set() and not any(isinstance(x, bytes) for x in ws.sent)
+
+
+def test_low_confidence_noise_is_dropped_but_clear_short_answers_kept():
+    from app.calling.audio import clean_transcript
+
+    # real call: line noise transcribed as gibberish with low decoder confidence
+    assert clean_transcript("अजया, झार्ण, भूट्पाइब।", speech_ms=900, no_speech_prob=0.2, avg_logprob=-1.2) == ""
+    assert clean_transcript("प्रॉप्ट", speech_ms=500, no_speech_prob=0.3, avg_logprob=-0.8) == ""
+    # clear, confident short answers survive
+    assert clean_transcript("हाँ", speech_ms=400, no_speech_prob=0.05, avg_logprob=-0.2) == "हाँ"
+    assert clean_transcript("मेरा ऑर्डर कहां पहुँचा है?", speech_ms=1800, no_speech_prob=0.02,
+                            avg_logprob=-0.45) == "मेरा ऑर्डर कहां पहुँचा है?"

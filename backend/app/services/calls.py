@@ -207,7 +207,7 @@ def opening_line(call: Call, owner: str | None) -> str:
     ctx = call.context or {}
     name = (owner or "").split(" ")[0]
     if call.lang == "en":
-        hello = f"Hello {name}ji, this is Mohalla Saathi, the AI assistant from Paytm Mohalla. "
+        hello = f"Hello{(' ' + name + 'ji') if name else ''}, this is Mohalla Saathi, the AI assistant from Paytm Mohalla. "
         lines = {
             "issue": f"I'm calling about your {ctx.get('sku', '')} order: {ISSUE_KINDS.get(ctx.get('issue_kind'), ISSUE_KINDS['other'])[1]}"
                      + (f", new time is {ctx['eta']}" if ctx.get("eta") else "") + ". Would you like to wait, or take a refund?",
@@ -217,7 +217,7 @@ def opening_line(call: Call, owner: str | None) -> str:
             "test": "This is a test call to check that calling works. Please say something.",
         }
         return hello + lines.get(call.purpose, "How can I help you today?")
-    hello = f"नमस्ते {name} जी, मैं मोहल्ला साथी बोल रही हूँ, पेटीएम मोहल्ला की AI सहायक। "
+    hello = f"नमस्ते {(name + ' ') if name else ''}जी, मैं मोहल्ला साथी बोल रही हूँ, पेटीएम मोहल्ला की AI सहायक। "
     kind_hi = ISSUE_KINDS.get(ctx.get("issue_kind"), ISSUE_KINDS["other"])[0]
     lines = {
         "issue": f"आपके {ctx.get('sku_hi') or ctx.get('sku', '')} ऑर्डर में {kind_hi}"

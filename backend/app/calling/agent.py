@@ -277,6 +277,10 @@ class CallSession:
             self.stt_inflight -= 1
         ms = int((time.perf_counter() - t0) * 1000)
         log.info("caller (%d ms speech, stt %d ms): %r", speech_ms, ms, text)
+        if text and self.ending:
+            # after the goodbye the line closes; what Whisper hears now is hang-up noise ("प्यार।")
+            log.info("ignoring speech after the goodbye: %r", text)
+            text = ""
         if text:
             self.caller_turns += 1
             self.prompted = False

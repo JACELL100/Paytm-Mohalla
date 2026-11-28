@@ -209,7 +209,8 @@ def _norm(text: str) -> str:
     return re.sub(r"[\s।.,!?…'\"\-]+", " ", text.lower()).strip()
 
 
-def clean_transcript(text: str, speech_ms: int = 1000, no_speech_prob: float | None = None) -> str:
+def clean_transcript(text: str, speech_ms: int = 1000, no_speech_prob: float | None = None,
+                     avg_logprob: float | None = None) -> str:
     """'' if the transcript is empty, noise, or a known Whisper hallucination."""
     t = (text or "").strip()
     n = _norm(t)
@@ -219,6 +220,12 @@ def clean_transcript(text: str, speech_ms: int = 1000, no_speech_prob: float | N
         return ""
     if no_speech_prob is not None and no_speech_prob > 0.85:
         return ""
+    # low decoder confidence = Whisper guessing words out of line noise (e.g. "अजया, झार्ण, भूट्पाइब")
+    if avg_logprob is not None:
+        if avg_logprob < -1.0:
+            return ""
+        if avg_logprob < -0.7 and (speech_ms < 1200 or (no_speech_prob or 0) > 0.4):
+            return ""
     if n in _THANKS:
         # a real "dhanyavaad" is possible at the end of a call; on short noise bursts it's a hallucination
         return t if speech_ms >= 600 and (no_speech_prob is None or no_speech_prob < 0.5) else ""
@@ -246,9 +253,15 @@ def _parse_stt(r, speech_ms: int) -> str:
     segs = getattr(r, "segments", None) or []
     probs = [s.get("no_speech_prob") if isinstance(s, dict) else getattr(s, "no_speech_prob", None) for s in segs]
     probs = [p for p in probs if p is not None]
+    lps = [s.get("avg_logprob") if isinstance(s, dict) else getattr(s, "avg_logprob", None) for s in segs]
+    lps = [x for x in lps if x is not None]
     if _norm(text) == _norm(STT_PROMPT_HI):  # Whisper echoing its prompt on noise
         return ""
-    return clean_transcript(text, speech_ms, min(probs) if probs else None)
+    nsp, alp = (min(probs) if probs else None), (sum(lps) / len(lps) if lps else None)
+    out = clean_transcript(text, speech_ms, nsp, alp)
+    log.info("STT %r speech=%dms no_speech=%s logprob=%s -> %s", text[:60], speech_ms,
+             None if nsp is None else round(nsp, 2), None if alp is None else round(alp, 2), "kept" if out else "dropped")
+    return out
 
 
 async def transcribe(pcm: bytes, lang: str = "hi", speech_ms: int = 1000, hedge_after: float = 1.5) -> str:
