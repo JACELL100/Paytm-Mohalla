@@ -40,6 +40,10 @@ export function LoginView() {
   const health = useQuery<Health>("health", api.health, { staleMs: 10000 });
   const accounts = useQuery<DemoAccount[]>(health.data?.demo_mode ? "demo-accounts" : null, api.demoAccounts);
   const [busy, setBusy] = useState<string | null>(null);
+  const [mocksOn, setMocksOn] = useState(false);
+  useEffect(() => {
+    setMocksOn(mocksEnabled());
+  }, []);
   const supabaseMode = health.data?.auth_mode === "supabase" && SUPABASE_ENABLED;
   const offline = !!health.error && !health.data;
 
@@ -156,7 +160,7 @@ export function LoginView() {
               <>
                 Auth: <span className="font-medium text-ink-2">{health.data.auth_mode}</span> · Chain:{" "}
                 <span className="font-medium text-ink-2">{health.data.chain_mode}</span>
-                {mocksEnabled() && <span className="ml-1.5 rounded-full bg-surface-2 px-2 py-0.5 font-medium text-ink-2">mock data</span>}
+                {mocksOn && <span className="ml-1.5 rounded-full bg-surface-2 px-2 py-0.5 font-medium text-ink-2">mock data</span>}
               </>
             ) : (
               " "
