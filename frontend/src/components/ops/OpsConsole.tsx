@@ -7,6 +7,7 @@ import { LogOut, Moon, Sun } from "lucide-react";
 import { RoleGate } from "@/components/RoleGate";
 import { Logo } from "@/components/ui/Logo";
 import { Skeleton } from "@/components/ui/primitives";
+import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { Toaster } from "@/components/ui/Toaster";
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/auth";
@@ -139,6 +140,10 @@ function Console({ dark }: { dark: boolean }) {
       </section>
 
       <section className="mx-auto mt-6 max-w-[1600px] px-6">
+        <TelegramAlertCard />
+      </section>
+
+      <section className="mx-auto mt-4 max-w-[1600px] px-6">
         <LiveCalls focus={focus} setFocus={setFocus} onPlace={() => setPlace({})} />
       </section>
 

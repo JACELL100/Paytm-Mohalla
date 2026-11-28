@@ -11,7 +11,7 @@ import logging
 from ..chain import relayer
 from ..core.config import settings
 from ..core.db import SessionLocal
-from ..services import pools
+from ..services import pools, telegram
 
 log = logging.getLogger("mohalla.jobs")
 
@@ -29,12 +29,15 @@ async def _loop(name: str, interval: float, fn) -> None:
 
 
 def start() -> list[asyncio.Task]:
-    if not settings.background_jobs:
-        return []
-    return [
-        asyncio.create_task(_loop("relayer", settings.relayer_interval_seconds, relayer.tick)),
-        asyncio.create_task(_loop("closer", settings.job_interval_seconds, pools.close_expired)),
-    ]
+    tasks: list[asyncio.Task] = []
+    if settings.background_jobs:
+        tasks.extend([
+            asyncio.create_task(_loop("relayer", settings.relayer_interval_seconds, relayer.tick)),
+            asyncio.create_task(_loop("closer", settings.job_interval_seconds, pools.close_expired)),
+        ])
+    if telegram.enabled() and settings.telegram_polling:
+        tasks.append(asyncio.create_task(telegram.poll_loop()))
+    return tasks
 
 
 async def stop(tasks: list[asyncio.Task]) -> None:

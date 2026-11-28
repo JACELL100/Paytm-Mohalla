@@ -387,3 +387,20 @@ class DemoSnapshot(Base):
     created_at: Mapped[datetime] = mapped_column(TZDateTime)
     meta: Mapped[dict] = mapped_column(JSON)
     data: Mapped[dict] = mapped_column(JSON)
+
+
+class TelegramSubscription(Base):
+    """Telegram chat subscriptions for real-time Mohalla alerts (merchants, distributors, customers, ops)."""
+
+    __tablename__ = "telegram_subscriptions"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
+    username: Mapped[str | None] = mapped_column(String(64))
+    first_name: Mapped[str | None] = mapped_column(String(120))
+    role: Mapped[str] = mapped_column(String(16), default="merchant", index=True)  # merchant|distributor|ops|customer
+    merchant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("merchants.id"), index=True)
+    distributor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("distributors.id"), index=True)
+    lang: Mapped[str] = mapped_column(String(4), default="hi")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime)

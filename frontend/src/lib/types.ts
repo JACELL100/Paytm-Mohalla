@@ -422,3 +422,10 @@ export interface OpsHex {
   merchants: number;
   active_pools: number;
 }
+
+export interface TelegramStatus {
+  enabled: boolean;
+  bot_username: string;
+  deep_link: string;
+  active_subscribers: number;
+}

@@ -8,6 +8,7 @@ import { RoleGate, useMe } from "@/components/RoleGate";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { Badge, NumberTicker, Skeleton } from "@/components/ui/primitives";
+import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { Toaster } from "@/components/ui/Toaster";
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/auth";
@@ -29,7 +30,7 @@ function Header() {
     <header className="glass sticky top-0 z-[60] border-b border-line">
       <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-6">
         <div className="flex items-center gap-3">
-          <Logo size={28} />
+          <Logo size={28} paytmPrefix />
           <span className="h-5 w-px bg-line-strong" />
           <span className="text-[14px] font-medium text-ink">{me?.distributor?.name ?? me?.profile.display_name}</span>
           <Badge tone="brand">Distributor</Badge>
@@ -243,6 +244,10 @@ function Dashboard() {
 
       <div className="mt-7">
         <Summary s={summary.data} />
+      </div>
+
+      <div className="mt-6">
+        <TelegramAlertCard />
       </div>
 
       <section className="mt-10" aria-labelledby="funded-h">

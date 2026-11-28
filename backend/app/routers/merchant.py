@@ -16,7 +16,7 @@ from ..core.auth import CurrentUser, current_user, merchant_user
 from ..core.config import settings
 from ..core.db import get_session
 from ..models import ChainTx, Nudge, Pool, PoolCommitment, PoolInvite
-from ..services import actions, cache, credit, forecasts, nudges, pools, qr, trust, voice
+from ..services import actions, cache, credit, forecasts, nudges, pools, qr, telegram, trust, voice
 from ..services.common import haversine_km, trust_band
 from .me import merchant_dict
 
@@ -190,6 +190,9 @@ async def confirm_delivery(body: DeliveryConfirmBody, user: CurrentUser = Depend
                                       delta)
         await nudges.create(session, m, "delivery", hi, en, p.id, llm_ok=False)
         await session.commit()
+    await telegram.notify_delivery_confirmed(
+        session, p, m, res["payout_paise"], res["fee_paise"], score, delta
+    )
     return {"pool": pools.serialize_view(v, st, viewer=True), "tx": tx_ref(res["tx"]),
             "payout_paise": res["payout_paise"], "fee_paise": res["fee_paise"],
             "attestation_url": easscan_url(res["delivery"].attestation_uid),

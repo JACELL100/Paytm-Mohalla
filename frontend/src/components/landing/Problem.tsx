@@ -6,6 +6,105 @@ import { NumberTicker } from "@/components/ui/primitives";
 import { easeOutExpo } from "@/lib/motion";
 import { Eyebrow, Reveal } from "./Reveal";
 
+function QuickCommerceGraphic() {
+  return (
+    <svg viewBox="0 0 240 54" className="mt-5 h-[54px] w-full overflow-visible" aria-hidden>
+      <text x="0" y="13" className="fill-ink-3 text-[10px] font-medium">Dark store slab</text>
+      <rect x="0" y="19" width="240" height="7" rx="3.5" className="fill-surface-3" />
+      <motion.rect
+        x="0"
+        y="19"
+        height="7"
+        rx="3.5"
+        fill="#00BAF2"
+        initial={{ width: 0 }}
+        whileInView={{ width: 212 }}
+        viewport={{ once: true }}
+        transition={{ duration: 1.0, ease: easeOutExpo, delay: 0.15 }}
+      />
+      <text x="0" y="40" className="fill-ink-3 text-[10px] font-medium">Solo kirana share</text>
+      <rect x="0" y="45" width="240" height="7" rx="3.5" className="fill-surface-3" />
+      <motion.rect
+        x="0"
+        y="45"
+        height="7"
+        rx="3.5"
+        fill="#E5484D"
+        initial={{ width: 0 }}
+        whileInView={{ width: 112 }}
+        viewport={{ once: true }}
+        transition={{ duration: 1.0, ease: easeOutExpo, delay: 0.3 }}
+      />
+    </svg>
+  );
+}
+
+function SlabStairGraphic() {
+  const bars = [
+    { x: 0, h: 14, label: "4 cs · 0%", fill: "#CBD5E1" },
+    { x: 82, h: 26, label: "20 cs · 3%", fill: "#0077D4" },
+    { x: 164, h: 40, label: "40 cs · 6%", fill: "#12A150" },
+  ];
+  return (
+    <svg viewBox="0 0 240 54" className="mt-5 h-[54px] w-full overflow-visible" aria-hidden>
+      {bars.map((b, idx) => (
+        <g key={b.label}>
+          <motion.rect
+            x={b.x}
+            y={42 - b.h}
+            width="74"
+            height={b.h}
+            rx="6"
+            fill={b.fill}
+            initial={{ scaleY: 0 }}
+            whileInView={{ scaleY: 1 }}
+            viewport={{ once: true }}
+            style={{ transformOrigin: `${b.x + 37}px 42px` }}
+            transition={{ duration: 0.7, ease: easeOutExpo, delay: 0.12 * idx }}
+          />
+          <text x={b.x + 37} y="53" textAnchor="middle" className="fill-ink-3 text-[9.5px] font-medium">
+            {b.label}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function CreditFlowGraphic() {
+  return (
+    <svg viewBox="0 0 240 54" className="mt-5 h-[54px] w-full overflow-visible" aria-hidden>
+      <line x1="16" y1="22" x2="224" y2="22" stroke="currentColor" strokeOpacity="0.14" strokeWidth="2" strokeDasharray="4 4" />
+      <motion.line
+        x1="16"
+        y1="22"
+        x2="224"
+        y2="22"
+        stroke="#00BAF2"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        initial={{ pathLength: 0 }}
+        whileInView={{ pathLength: 1 }}
+        viewport={{ once: true }}
+        transition={{ duration: 1.1, ease: easeOutExpo, delay: 0.2 }}
+      />
+      {[
+        { cx: 16, label: "Cash upfront", color: "#E5484D" },
+        { cx: 120, label: "Escrow lock", color: "#00BAF2" },
+        { cx: 224, label: "Trust Score", color: "#12A150" },
+      ].map((n) => (
+        <g key={n.label}>
+          <circle cx={n.cx} cy="22" r="6" fill={n.color} />
+          <circle cx={n.cx} cy="22" r="2.5" fill="white" />
+          <text x={n.cx} y="44" textAnchor={n.cx === 16 ? "start" : n.cx === 224 ? "end" : "middle"} className="fill-ink-3 text-[9.5px] font-medium">
+            {n.label}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 const CARDS = [
   {
     icon: ShoppingBag,
@@ -14,6 +113,7 @@ const CARDS = [
     title: "Quick commerce is squeezing kiranas",
     body: "Of quick-commerce shoppers say they now buy less from their neighbourhood kirana.",
     note: "Directional · industry survey",
+    Graphic: QuickCommerceGraphic,
   },
   {
     icon: Layers,
@@ -22,6 +122,7 @@ const CARDS = [
     title: "Small lots miss the slab",
     body: "Distributor schemes reward volume. A shop buying 6 cases never reaches the 40-case slab a chain store gets every week.",
     note: "Typical FMCG slab at 40 cases",
+    Graphic: SlabStairGraphic,
   },
   {
     icon: HandCoins,
@@ -30,6 +131,7 @@ const CARDS = [
     title: "Distributors fear non-payment",
     body: "Chasing dues from dozens of small shops is costly, so distributors price in the risk and ration credit.",
     note: "Directional · typical credit cycle",
+    Graphic: CreditFlowGraphic,
   },
 ];
 
@@ -57,17 +159,21 @@ export function Problem() {
               viewport={{ once: true, margin: "0px 0px -10% 0px" }}
               transition={{ duration: 0.8, ease: easeOutExpo, delay: i * 0.08 }}
               whileHover={{ y: -4 }}
-              className="group flex flex-col rounded-[28px] bg-surface p-7 hairline shadow-[var(--shadow-soft)] transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]"
+              className="group relative flex flex-col overflow-hidden rounded-[28px] bg-surface p-7 hairline shadow-[var(--shadow-soft)] transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]"
             >
-              <span className="grid size-10 place-items-center rounded-2xl bg-surface-2 text-navy">
-                <c.icon className="size-5" aria-hidden />
-              </span>
-              <p className="mt-8 text-[52px] font-semibold leading-none tracking-[-0.045em] text-ink">
+              <div className="flex items-center justify-between">
+                <span className="grid size-10 place-items-center rounded-2xl bg-brand-soft text-navy dark:text-brand-ink">
+                  <c.icon className="size-5" aria-hidden />
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">0{i + 1}</span>
+              </div>
+              <p className="mt-6 text-[50px] font-bold leading-none tracking-[-0.045em] text-ink">
                 <NumberTicker value={c.value} from={0} format={c.format} duration={1.4} />
               </p>
-              <h3 className="mt-4 text-[17px] font-semibold tracking-[-0.015em] text-ink">{c.title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{c.body}</p>
-              <p className="mt-auto pt-6 text-[12px] text-ink-3">{c.note}</p>
+              <h3 className="mt-3 text-[17px] font-semibold tracking-[-0.015em] text-ink">{c.title}</h3>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{c.body}</p>
+              <c.Graphic />
+              <p className="mt-auto pt-5 text-[11.5px] text-ink-3">{c.note}</p>
             </motion.article>
           ))}
         </div>

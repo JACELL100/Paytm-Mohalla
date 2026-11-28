@@ -15,6 +15,7 @@ import { ForecastCard, ForecastSheet } from "@/components/merchant/Forecast";
 import { MiniProgress, TrustRing } from "@/components/merchant/bits";
 import { LangToggle, SignOutButton } from "@/components/merchant/MHeader";
 import { CallMeRow, LiveCallCard } from "@/components/merchant/calls";
+import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import type { HomeResponse, Pool } from "@/lib/types";
 
 const rise = {
@@ -126,6 +127,10 @@ export default function MerchantHome() {
 
           <motion.div custom={5} variants={rise}>
             <CallMeRow />
+          </motion.div>
+
+          <motion.div custom={6} variants={rise}>
+            <TelegramAlertCard compact />
           </motion.div>
 
           <motion.div custom={6} variants={rise} className="flex items-center justify-between rounded-[24px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">

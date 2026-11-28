@@ -35,6 +35,7 @@ import type {
   PendingAction,
   Pool,
   Role,
+  TelegramStatus,
   TrustResponse,
   TxRef,
   VoiceTurnResponse,
@@ -183,6 +184,10 @@ export const api = {
   gateway: () => get<GatewayStatus>("/calls/gateway"),
   reportIssue: (b: { pool_id: string; kind: IssueKind; note: string; eta?: string }) => post<IssueReportResponse>("/d/issues", b),
   issues: () => get<Issue[]>("/d/issues"),
+
+  // telegram notifications
+  telegramStatus: () => get<TelegramStatus>("/telegram/status"),
+  telegramTest: (message?: string) => post<{ ok: boolean; sent: number; reason?: string }>("/telegram/test", message ? { message } : {}),
 };
 
 export function errorMessage(e: unknown): string {

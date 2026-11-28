@@ -86,7 +86,9 @@ export function LoginView() {
 
         <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-10">
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
-            <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[40px]">Welcome to Mohalla</h1>
+            <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[40px]">
+              Welcome to <span className="text-navy dark:text-white">Pay<span className="text-brand">tm</span></span> Mohalla
+            </h1>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
               {supabaseMode ? "Sign in to your co-op, or jump into a demo account." : "Pick a demo account — each one opens its own screen. Open them in separate tabs to run the whole story."}
             </p>
@@ -352,7 +354,9 @@ function BrandPanel() {
       <div className="relative">
         <Link href="/" className="inline-flex items-center gap-2.5">
           <Logo size={30} wordmark={false} />
-          <span className="text-[19px] font-semibold tracking-[-0.02em]">Mohalla</span>
+          <span className="text-[19px] font-semibold tracking-[-0.02em]">
+            <span className="font-bold">Pay<span className="text-[#22C6FF]">tm</span></span> Mohalla
+          </span>
         </Link>
       </div>
       <div className="relative mx-auto w-full max-w-[420px]">
