@@ -94,6 +94,40 @@ CREATE TABLE IF NOT EXISTS trust_scores (
 );
 CREATE INDEX IF NOT EXISTS ix_trust_scores_merchant_id ON trust_scores (merchant_id);
 
+CREATE TABLE IF NOT EXISTS worker_status (
+	id INTEGER NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	data JSON NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS calls (
+	id UUID NOT NULL, 
+	merchant_id UUID, 
+	to_number VARCHAR(20) NOT NULL, 
+	purpose VARCHAR(24) NOT NULL, 
+	lang VARCHAR(4) NOT NULL, 
+	context JSON NOT NULL, 
+	channel VARCHAR(8) NOT NULL, 
+	status VARCHAR(16) NOT NULL, 
+	outcome JSON NOT NULL, 
+	error TEXT, 
+	attempts INTEGER NOT NULL, 
+	not_before TIMESTAMP WITH TIME ZONE, 
+	gateway_call_id VARCHAR(64), 
+	issue_id UUID, 
+	requested_by VARCHAR(16) NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	answered_at TIMESTAMP WITH TIME ZONE, 
+	ended_at TIMESTAMP WITH TIME ZONE, 
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(merchant_id) REFERENCES merchants (id)
+);
+CREATE INDEX IF NOT EXISTS ix_calls_issue_id ON calls (issue_id);
+CREATE INDEX IF NOT EXISTS ix_calls_merchant_id ON calls (merchant_id);
+CREATE INDEX IF NOT EXISTS ix_calls_status ON calls (status);
+
 CREATE TABLE IF NOT EXISTS category_mix (
 	merchant_id UUID NOT NULL, 
 	category VARCHAR(24) NOT NULL, 
@@ -150,6 +184,22 @@ CREATE TABLE IF NOT EXISTS invoices (
 	FOREIGN KEY(merchant_id) REFERENCES merchants (id)
 );
 
+CREATE TABLE IF NOT EXISTS issues (
+	id UUID NOT NULL, 
+	pool_id UUID, 
+	distributor_id UUID, 
+	kind VARCHAR(24) NOT NULL, 
+	note TEXT NOT NULL, 
+	eta VARCHAR(80), 
+	context JSON NOT NULL, 
+	responses JSON NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	resolved_at TIMESTAMP WITH TIME ZONE, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(distributor_id) REFERENCES distributors (id)
+);
+CREATE INDEX IF NOT EXISTS ix_issues_pool_id ON issues (pool_id);
+
 CREATE TABLE IF NOT EXISTS loans (
 	id UUID NOT NULL, 
 	merchant_id UUID NOT NULL, 
@@ -165,6 +215,16 @@ CREATE TABLE IF NOT EXISTS loans (
 	FOREIGN KEY(merchant_id) REFERENCES merchants (id)
 );
 CREATE INDEX IF NOT EXISTS ix_loans_merchant_id ON loans (merchant_id);
+
+CREATE TABLE IF NOT EXISTS merchant_contacts (
+	merchant_id UUID NOT NULL, 
+	phone VARCHAR(20) NOT NULL, 
+	call_consent_at TIMESTAMP WITH TIME ZONE, 
+	call_lang VARCHAR(4) NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (merchant_id), 
+	FOREIGN KEY(merchant_id) REFERENCES merchants (id)
+);
 
 CREATE TABLE IF NOT EXISTS nudges (
 	id UUID NOT NULL, 
@@ -235,6 +295,17 @@ CREATE TABLE IF NOT EXISTS transactions (
 	FOREIGN KEY(merchant_id) REFERENCES merchants (id)
 );
 CREATE INDEX IF NOT EXISTS ix_transactions_merchant_id ON transactions (merchant_id);
+
+CREATE TABLE IF NOT EXISTS call_turns (
+	id BIGSERIAL NOT NULL, 
+	call_id UUID NOT NULL, 
+	role VARCHAR(8) NOT NULL, 
+	text TEXT NOT NULL, 
+	at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(call_id) REFERENCES calls (id)
+);
+CREATE INDEX IF NOT EXISTS ix_call_turns_call_id ON call_turns (call_id);
 
 CREATE TABLE IF NOT EXISTS pools (
 	id UUID NOT NULL, 

@@ -151,3 +151,63 @@ interface PendingAction { id: string; kind: 'commit';
 - Ramesh's wallet starts at ₹3,000 (`300000` paise): 6 Cola cases (₹5,076) need Pool Credit. `POST /pools/{id}/commit` with `use_credit:false` and too little balance returns a PendingAction with `use_credit:true` (credit switched on automatically, shown on the card).
 - In `chain_mode: off`, a new TxRef is `pending` and becomes `simulated` (fake 0x hash, `explorer_url: null`) after ~1.5 s.
 - `DEMO_CLOCK_RATE=0` (backend env) freezes the demo clock — handy while building screens, so the 3-minute pool never expires.
+
+---
+
+## Phone calls (AI calling agent)
+
+Real outbound phone calls placed by an AI agent through an Android phone's SIM (the OpenLine gateway).
+**The API only queues calls.** A separate *call worker* on the venue laptop claims queued calls, dials through
+the phone, runs the Hindi/English conversation and writes status + transcript back to the same tables.
+Calls use **real wall-clock time** (not the demo clock). Poll `GET /calls/{id}` every 1 s while a call is
+active (`queued|dialing|ringing|in_call`) to show a live transcript.
+
+```ts
+type CallStatus = 'queued'|'dialing'|'ringing'|'in_call'|'completed'|'no_answer'|'failed'|'cancelled'
+type CallPurpose = 'issue'|'pool_closing'|'delivery'|'repayment'|'assist'|'test'
+
+interface Contact { phone: string|null; phone_masked: string|null; consent: boolean; consent_at: string|null; lang: 'hi'|'en' }
+
+interface CallTurn { role: 'agent'|'caller'|'system'; text: string; at: string }
+
+interface Call {
+  id: string; purpose: CallPurpose; status: CallStatus; channel: 'pstn'|'web';
+  to_masked: string; lang: 'hi'|'en';
+  merchant: { id: string; name: string; owner_name: string } | null;
+  context: { sku?: string; sku_hi?: string; distributor?: string; issue_kind?: string; note?: string;
+             eta?: string|null; cases?: number; pool_id?: string; [k: string]: unknown };
+  outcome: { choice?: 'wait'|'refund'|'callback'|'joined'|'declined'|'ok'|string; note?: string;
+             summary?: string; actions?: string[] };
+  error: string|null; attempts: number; issue_id: string|null;
+  requested_by: 'system'|'ops'|'distributor'|'merchant';
+  created_at: string; answered_at: string|null; ended_at: string|null; duration_seconds: number|null;
+  turns?: CallTurn[]          // only on GET /calls/{id}
+}
+
+interface Issue { id: string; pool_id: string|null; kind: 'delayed'|'short_stock'|'cannot_deliver'|'other';
+  kind_label: string; note: string; eta: string|null; context: object;
+  responses: Record<string /*merchant_id*/, { choice: string; note?: string; at: string }>;
+  created_at: string; resolved_at: string|null }
+
+interface GatewayStatus { online: boolean; phone_connected: boolean; audio_ready?: boolean;
+  device?: { id: string; name?: string } | null;
+  health?: { battery?: number; signal?: number; carrier?: string; network?: string } | null;
+  reason: string|null; active_call_id?: string|null; updated_at: string|null }
+```
+
+| Method | Path | Who | Body | Response |
+|---|---|---|---|---|
+| GET | `/m/contact` | merchant | | `Contact` |
+| PUT | `/m/contact` | merchant | `{phone, consent: boolean, lang?}` | `Contact` (422 if the number is invalid) |
+| POST | `/m/call-me` | merchant | | `Call` (needs a saved phone; returns the existing call if one is already active) |
+| GET | `/calls?status=a,b&issue_id=&limit=` | any role (merchant: own; distributor: calls for its issues; ops: all) | | `Call[]` newest first |
+| GET | `/calls/{id}` | same visibility | | `Call` with `turns` |
+| POST | `/calls` | ops | `{purpose, merchant_id?, to_number?, consent_confirmed?, lang?, context?}` (`to_number` needs `consent_confirmed: true`) | `Call` |
+| POST | `/calls/{id}/cancel` | ops, own merchant | | `Call` (queued → cancelled; live → agent hangs up) |
+| GET | `/calls/contacts` | ops | | `{merchant:{id,name,owner_name,area_name}, phone: null, phone_masked, consent, consent_at, lang}[]` (shops that saved a number; full number never sent) |
+| GET | `/calls/gateway` | any signed-in | | `GatewayStatus` (from the worker heartbeat; offline after 30 s silence) |
+| POST | `/d/issues` | distributor (own pools), ops | `{pool_id, kind, note, eta?}` | `{issue: Issue, calls: Call[], skipped: string[]}` — queues a call to every member shop that gave consent; `skipped` says why others weren't called |
+| GET | `/d/issues` | distributor, ops | | `Issue[]` |
+
+Errors: `409` with a human message when a merchant has no phone / no consent, or (for system/distributor calls)
+outside calling hours 09:00–20:00 IST.

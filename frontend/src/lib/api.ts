@@ -4,6 +4,15 @@ import { API_URL, mocksEnabled } from "./config";
 import { getToken } from "./auth";
 import type {
   Attribution,
+  Call,
+  CallContact,
+  CallStatus,
+  Contact,
+  GatewayStatus,
+  Issue,
+  IssueKind,
+  IssueReportResponse,
+  PlaceCallBody,
   ConfirmResponse,
   DemoClockResponse,
   DemoResetResponse,
@@ -94,6 +103,7 @@ async function request<T>(method: string, path: string, body?: Body): Promise<T>
 const get = <T>(p: string) => request<T>("GET", p);
 const post = <T>(p: string, b?: Body) => request<T>("POST", p, b ?? {});
 const patch = <T>(p: string, b?: Body) => request<T>("PATCH", p, b ?? {});
+const put = <T>(p: string, b?: Body) => request<T>("PUT", p, b ?? {});
 const enc = encodeURIComponent;
 
 export const api = {
@@ -153,6 +163,26 @@ export const api = {
   simulateDelivery: (poolId: string, merchant_id?: string) =>
     post<Pool & { delivered: number }>(`/demo/pools/${enc(poolId)}/simulate-delivery`, merchant_id ? { merchant_id } : {}),
   demoReset: () => post<DemoResetResponse>("/demo/reset"),
+
+  // phone calls (AI calling agent)
+  contact: () => get<Contact>("/m/contact"),
+  putContact: (b: { phone: string; consent: boolean; lang?: Lang }) => put<Contact>("/m/contact", b),
+  callMe: () => post<Call>("/m/call-me"),
+  calls: (q: { status?: CallStatus[]; issue_id?: string; limit?: number } = {}) => {
+    const p = new URLSearchParams();
+    if (q.status?.length) p.set("status", q.status.join(","));
+    if (q.issue_id) p.set("issue_id", q.issue_id);
+    if (q.limit) p.set("limit", String(q.limit));
+    const s = p.toString();
+    return get<Call[]>(`/calls${s ? `?${s}` : ""}`);
+  },
+  call: (id: string) => get<Call>(`/calls/${enc(id)}`),
+  placeCall: (b: PlaceCallBody) => post<Call>("/calls", b as unknown as Record<string, unknown>),
+  cancelCall: (id: string) => post<Call>(`/calls/${enc(id)}/cancel`),
+  callContacts: () => get<CallContact[]>("/calls/contacts"),
+  gateway: () => get<GatewayStatus>("/calls/gateway"),
+  reportIssue: (b: { pool_id: string; kind: IssueKind; note: string; eta?: string }) => post<IssueReportResponse>("/d/issues", b),
+  issues: () => get<Issue[]>("/d/issues"),
 };
 
 export function errorMessage(e: unknown): string {

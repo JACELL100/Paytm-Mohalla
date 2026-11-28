@@ -21,6 +21,7 @@ import type {
   TxRef,
   TxStatus,
 } from "../types";
+import { CallError, ensureCalls, NOT_MINE, routeCalls, type CallsState } from "./calls";
 
 export class MockError extends Error {
   constructor(public status: number, public detail: string) {
@@ -105,7 +106,7 @@ interface Profile {
   merchant_id: string | null;
   distributor_id: string | null;
 }
-interface State {
+interface State extends CallsState {
   reset_real: number;
   offset_min: number;
   profiles: Record<string, Profile>;
@@ -455,8 +456,15 @@ export async function mockRequest(method: string, rawPath: string, body: any, to
   const [path, qs] = rawPath.split("?");
   const query = new URLSearchParams(qs ?? "");
   const s = load();
-  const changed = tick(s);
-  const result = await route(s, method, path, query, body, token);
+  const ticked = tick(s);
+  const changed = ensureCalls(s, s.merchants, RAMESH) || ticked;
+  let result: any;
+  try {
+    result = await route(s, method, path, query, body, token);
+  } catch (e) {
+    if (e instanceof CallError) throw new MockError(e.status, e.detail);
+    throw e;
+  }
   if (changed || method !== "GET" || result === SAVE || path.endsWith("/qr")) save(s);
   return result === SAVE ? { ok: true } : result;
 }
@@ -496,6 +504,27 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
     ];
 
   const me = profileFor(s, token);
+
+  /* phone calls (AI calling agent) — see ./calls.ts */
+  const callsResult = routeCalls({
+    s, method, M, query, body, me, merchants: s.merchants, demoMerchantId: RAMESH,
+    pool: (id) => {
+      const p = s.pools.find((x) => x.id === id);
+      if (!p) return null;
+      const sku = s.skus.find((k) => k.id === p.sku_id)!;
+      const vis = visible(s, p);
+      return {
+        id: p.id, distributor_id: p.distributor_id, members: vis.map((m) => ({ merchant_id: m.merchant_id, cases: m.cases })),
+        sku: sku.name, sku_hi: SKU_HI[sku.name] ?? sku.name, distributor: s.distributors.find((d) => d.id === p.distributor_id)?.name ?? "",
+        target_cases: p.target_cases, committed_cases: vis.reduce((x, m) => x + m.cases, 0), status: p.status,
+      };
+    },
+    colaStatus: () => {
+      const p = s.pools.find((x) => x.status === "open" && s.skus.find((k) => k.id === x.sku_id)?.category === "cold_drinks");
+      return p ? { committed: visible(s, p).reduce((x, m) => x + m.cases, 0), target: p.target_cases } : undefined;
+    },
+  });
+  if (callsResult !== NOT_MINE) return callsResult;
 
   /* profile */
   if (M("GET", "/me")) return meResp(s, me);
@@ -848,13 +877,24 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
   if (M("POST", "/demo/reset")) {
     const t0 = Date.now();
     const fresh = seed();
+    const keepPhone = s.contacts?.[RAMESH];
+    delete s.calls;
+    delete s.issues;
+    delete s.contacts;
     Object.assign(s, fresh);
+    ensureCalls(s, s.merchants, RAMESH);
+    if (keepPhone) s.contacts![RAMESH] = keepPhone;
     save(s);
     return { ok: true, now: iso(demoNow(s)), pools: s.pools.slice(0, 3).map((p) => p.id), trust: s.trust.score, seconds: (Date.now() - t0) / 1000 };
   }
 
   throw new MockError(404, `Mock: no route for ${method} ${path}`);
 }
+
+const SKU_HI: Record<string, string> = {
+  "Cola 2L": "कोला 2 लीटर", "Masala Chips 50g": "मसाला चिप्स", "Sunflower Oil 1L": "सूरजमुखी तेल", "Basmati Rice 5kg": "बासमती चावल",
+  "Tea Leaves 1kg": "चाय पत्ती", "Detergent 1kg": "डिटर्जेंट", "Mineral Water 1L": "पानी की बोतल",
+};
 
 const statusRank = (st: PoolStatus) => ({ open: 0, funded: 1, draft: 2, settled: 3, failed: 4 })[st];
 

@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from .core.config import ANVIL_MNEMONIC, API_DIR, settings
 from .core.db import ensure_loop_compatible
 from .jobs import scheduler
-from .routers import demo, distributor, me, merchant, ops, public
+from .routers import calls, demo, distributor, me, merchant, ops, public
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -52,5 +52,5 @@ static_dir = API_DIR / "static"
 static_dir.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-for r in (public.router, me.router, merchant.router, distributor.router, ops.router, demo.router):
+for r in (public.router, me.router, merchant.router, distributor.router, ops.router, demo.router, calls.router):
     app.include_router(r)

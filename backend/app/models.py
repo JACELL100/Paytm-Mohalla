@@ -304,6 +304,79 @@ Index("ix_commitments_merchant", PoolCommitment.merchant_id)
 Index("ix_invites_merchant", PoolInvite.merchant_id)
 
 
+# ------------------------------------------------------------------ phone calls (real, via the OpenLine SIM gateway)
+class MerchantContact(Base):
+    """Phone number + explicit consent to receive calls from the Mohalla assistant. A separate table (not
+    merchants columns) so it's created by create_all on an existing database and survives demo resets."""
+
+    __tablename__ = "merchant_contacts"
+    merchant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("merchants.id"), primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20))  # E.164, e.g. +919876543210
+    call_consent_at: Mapped[datetime | None] = mapped_column(TZDateTime)  # null = no calls
+    call_lang: Mapped[str] = mapped_column(String(4), default="hi")
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class Issue(Base):
+    """Something went wrong on the supply side (reported by a distributor or ops). Triggers calls."""
+
+    __tablename__ = "issues"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    pool_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)  # no FK: pool ids change on demo reset
+    distributor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("distributors.id"))
+    kind: Mapped[str] = mapped_column(String(24))  # delayed | short_stock | cannot_deliver | other
+    note: Mapped[str] = mapped_column(Text, default="")
+    eta: Mapped[str | None] = mapped_column(String(80))  # free text, e.g. "kal shaam 6 baje"
+    context: Mapped[dict] = mapped_column(JSON, default=dict)  # pool/sku snapshot for the call script
+    responses: Mapped[dict] = mapped_column(JSON, default=dict)  # merchant_id -> {choice, note, at}
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+    resolved_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+
+
+class Call(Base):
+    """One outbound call by the AI agent. Queued by the API, placed by the call worker on the laptop."""
+
+    __tablename__ = "calls"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    merchant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("merchants.id"), index=True)
+    to_number: Mapped[str] = mapped_column(String(20))
+    purpose: Mapped[str] = mapped_column(String(24))  # issue|pool_closing|delivery|repayment|assist|test
+    lang: Mapped[str] = mapped_column(String(4), default="hi")
+    context: Mapped[dict] = mapped_column(JSON, default=dict)
+    channel: Mapped[str] = mapped_column(String(8), default="pstn")  # pstn | web
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    # queued -> dialing -> ringing -> in_call -> completed | no_answer | failed | cancelled
+    outcome: Mapped[dict] = mapped_column(JSON, default=dict)  # {choice, note, summary, actions:[...]}
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    not_before: Mapped[datetime | None] = mapped_column(TZDateTime)  # retry time
+    gateway_call_id: Mapped[str | None] = mapped_column(String(64))
+    issue_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    requested_by: Mapped[str] = mapped_column(String(16), default="system")  # system|ops|distributor|merchant
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+    answered_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class CallTurn(Base):
+    __tablename__ = "call_turns"
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    call_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("calls.id"), index=True)
+    role: Mapped[str] = mapped_column(String(8))  # agent | caller | system
+    text: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class WorkerStatus(Base):
+    """Heartbeat from the call worker (it runs next to the SIM gateway; the cloud API can't reach it)."""
+
+    __tablename__ = "worker_status"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)  # always 1
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
 class DemoSnapshot(Base):
     """The seeded demo state (all dynamic tables) captured once after a full seed, so POST /demo/reset can
     restore it with a handful of bulk statements. Stored in the DB so it survives restarts (Render's disk is

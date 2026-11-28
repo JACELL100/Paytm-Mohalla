@@ -39,3 +39,14 @@ export function heroPool(pools: Pool[] | undefined, status: Pool["status"]): Poo
   const list = (pools ?? []).filter((p) => p.status === status);
   return list.find((p) => /cola/i.test(p.sku.name)) ?? list[0];
 }
+
+/** One-click demo beat: the distributor reports a delay on a funded pool → the AI phones every consenting shop. */
+export const reportIssueQuick = (p: Pool) =>
+  runDirector(
+    "Report issue",
+    () => api.reportIssue({ pool_id: p.id, kind: "delayed", note: "Truck stuck at the Bhiwandi toll — new delivery slot tomorrow morning", eta: "Tomorrow, 11 AM" }),
+    (r) => ({
+      title: r.calls.length ? `Calling ${r.calls.length} ${r.calls.length === 1 ? "shop" : "shops"} about ${p.sku.name}` : "Issue logged — no shop to call",
+      body: r.skipped.length ? `${r.skipped.length} not called (no phone or no consent)` : "Watch the live transcript",
+    }),
+  );

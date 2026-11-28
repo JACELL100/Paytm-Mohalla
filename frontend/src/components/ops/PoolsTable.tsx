@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { useState } from "react";
-import { PackageCheck, Users } from "lucide-react";
+import { AlertTriangle, PackageCheck, Phone, Users } from "lucide-react";
 import { Badge, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { cn, inr, mmss, pct } from "@/lib/format";
@@ -17,7 +17,12 @@ const STATUS: Record<Pool["status"], { tone: "brand" | "ok" | "neutral" | "dange
   draft: { tone: "neutral", label: "Draft" },
 };
 
-function Row({ p, now, i }: { p: Pool; now: number; i: number }) {
+interface RowActions {
+  onCall?: (p: Pool) => void;
+  onIssue?: (p: Pool) => void;
+}
+
+function Row({ p, now, i, onCall, onIssue }: { p: Pool; now: number; i: number } & RowActions) {
   const [busy, setBusy] = useState(false);
   const frac = Math.min(1, p.committed_cases / p.target_cases);
   const left = new Date(p.deadline).getTime() - now;
@@ -84,6 +89,17 @@ function Row({ p, now, i }: { p: Pool; now: number; i: number }) {
         {p.status === "open" ? (now ? (left > 0 ? mmss(left) : "closing…") : "—") : p.status === "funded" ? "Awaiting delivery" : "—"}
       </td>
       <td className="py-3.5 pl-3 pr-5 text-right">
+        <div className="inline-flex items-center gap-1.5">
+        {p.status === "open" && onCall && (
+          <Button size="sm" variant="ghost" onClick={() => onCall(p)} aria-label={`Call a shop about ${p.sku.name}`}>
+            <Phone className="size-3.5" /> Call
+          </Button>
+        )}
+        {p.status === "funded" && onIssue && (
+          <Button size="sm" variant="ghost" onClick={() => onIssue(p)} aria-label={`Report an issue on ${p.sku.name}`}>
+            <AlertTriangle className="size-3.5 text-warn" /> Issue
+          </Button>
+        )}
         {p.status === "open" && (
           <Button size="sm" variant="outline" loading={busy} onClick={() => act(fillJoins)} aria-label={`Simulate joins for ${p.sku.name}`}>
             <Users className="size-3.5" /> Fill
@@ -94,12 +110,13 @@ function Row({ p, now, i }: { p: Pool; now: number; i: number }) {
             <PackageCheck className="size-3.5" /> Deliver
           </Button>
         )}
+        </div>
       </td>
     </motion.tr>
   );
 }
 
-export function PoolsTable({ pools, now }: { pools: Pool[] | undefined; now: number }) {
+export function PoolsTable({ pools, now, onCall, onIssue }: { pools: Pool[] | undefined; now: number } & RowActions) {
   return (
     <div className="overflow-hidden rounded-3xl bg-surface hairline shadow-[var(--shadow-soft)]">
       <div className="flex items-center justify-between px-5 pb-3 pt-5">
@@ -119,12 +136,12 @@ export function PoolsTable({ pools, now }: { pools: Pool[] | undefined; now: num
               <th className="px-3 pb-2 font-medium">Slab</th>
               <th className="px-3 pb-2 font-medium">Status</th>
               <th className="px-3 pb-2 font-medium">Closes in</th>
-              <th className="pb-2 pl-3 pr-5 text-right font-medium">Director</th>
+              <th className="pb-2 pl-3 pr-5 text-right font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
             {pools
-              ? pools.map((p, i) => <Row key={p.id} p={p} now={now} i={i} />)
+              ? pools.map((p, i) => <Row key={p.id} p={p} now={now} i={i} onCall={onCall} onIssue={onIssue} />)
               : Array.from({ length: 4 }).map((_, i) => (
                   <tr key={i}>
                     <td colSpan={7} className="px-5 py-2">

@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronUp, Clock, Cpu, PackageCheck, RotateCcw, Users, Wand2, X } from "lucide-react";
+import { ChevronUp, Clock, Cpu, PackageCheck, PhoneOutgoing, RotateCcw, Users, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/Toaster";
@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { useDemoNow, useDemoState } from "@/lib/clock";
 import { cn, fmtDemoTime } from "@/lib/format";
 import type { Pool } from "@/lib/types";
-import { heroPool, runDirector } from "./actions";
+import { heroPool, reportIssueQuick, runDirector } from "./actions";
 
 /** clock_offset_minutes = minutes since the demo start (26 Dec 09:00), including real time elapsed. */
 function fmtOffset(raw: number) {
@@ -44,7 +44,7 @@ function PoolSelect({ pools, value, onChange, label }: { pools: Pool[]; value: s
   );
 }
 
-export function DemoDirector({ pools }: { pools: Pool[] | undefined }) {
+export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefined; onCallsStarted?: () => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [armedReset, setArmedReset] = useState(false);
@@ -99,6 +99,14 @@ export function DemoDirector({ pools }: { pools: Pool[] | undefined }) {
     );
   }, [fundPick, run]);
 
+  const issueCall = useCallback(() => {
+    if (!fundPick) return toast("No funded pool yet", { tone: "error", body: "Fill a pool first — calls go to shops in a funded order" });
+    return run("issue", async () => {
+      const ok = await reportIssueQuick(fundPick);
+      if (ok) onCallsStarted?.();
+    });
+  }, [fundPick, run, onCallsStarted]);
+
   const engine = useCallback(
     () =>
       run("engine", () =>
@@ -136,6 +144,7 @@ export function DemoDirector({ pools }: { pools: Pool[] | undefined }) {
       else if (k === "j") void fill();
       else if (k === "d") void deliver();
       else if (k === "e") void engine();
+      else if (k === "i") void issueCall();
       else if (k === "r") {
         setOpen(true);
         void reset();
@@ -146,7 +155,7 @@ export function DemoDirector({ pools }: { pools: Pool[] | undefined }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fill, deliver, engine, reset, nudge]);
+  }, [fill, deliver, engine, reset, nudge, issueCall]);
 
   const setCustomClock = () => {
     if (!custom) return;
@@ -247,6 +256,21 @@ export function DemoDirector({ pools }: { pools: Pool[] | undefined }) {
               </div>
             </div>
 
+            {/* Phone calls */}
+            <div className="mt-3 rounded-2xl bg-surface-2/70 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                    <PhoneOutgoing className="size-4 text-ink-3" /> AI calls the shops
+                  </p>
+                  <p className="mt-1 text-[12px] text-ink-3">Distributor reports a delay on {fundPick ? `${fundPick.sku.emoji} ${fundPick.sku.name}` : "a funded pool"} → Mohalla Saathi phones every shop that agreed to calls.</p>
+                </div>
+              </div>
+              <Button className="mt-3 w-full" variant="primary" loading={busy.issue} disabled={!fundPick} onClick={() => void issueCall()}>
+                <PhoneOutgoing className="size-4" /> Report issue on this pool <Kbd>I</Kbd>
+              </Button>
+            </div>
+
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <Button variant="outline" loading={busy.engine} onClick={() => void engine()}>
                 <Cpu className="size-4" /> Run pool engine <Kbd>E</Kbd>
@@ -295,6 +319,11 @@ export function DemoDirector({ pools }: { pools: Pool[] | undefined }) {
         <Button size="sm" variant="success" loading={busy.deliver} disabled={!fundPick} onClick={() => void deliver()}>
           <PackageCheck className="size-3.5" /> Deliver
         </Button>
+        {fundPick && (
+          <Button size="sm" variant="primary" loading={busy.issue} onClick={() => void issueCall()} aria-label={`Report an issue on ${fundPick.sku.name} and call the shops`}>
+            <PhoneOutgoing className="size-3.5" /> Issue call
+          </Button>
+        )}
         {(heroExpired || armedReset) && (
           <Button size="sm" variant="danger" loading={busy.reset} onClick={() => void reset()} className={cn(heroExpired && !armedReset && "animate-pulse")}>
             <RotateCcw className="size-3.5" /> {armedReset ? "Confirm reset" : "Pool expired · Reset"}

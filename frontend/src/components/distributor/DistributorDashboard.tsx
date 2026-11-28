@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Boxes, CalendarClock, CheckCircle2, ChevronDown, Clock3, IndianRupee, LogOut, PackageOpen, QrCode, Timer, Truck, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, ChevronDown, Clock3, IndianRupee, LogOut, PackageOpen, QrCode, Timer, Truck, type LucideIcon } from "lucide-react";
 import { RoleGate, useMe } from "@/components/RoleGate";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
@@ -13,7 +13,11 @@ import { api } from "@/lib/api";
 import { signOut } from "@/lib/auth";
 import { cn, fmtDemoTime, inr, inrCompact, pct } from "@/lib/format";
 import { useQuery } from "@/lib/query";
-import type { DistributorOrder, DistributorSummary } from "@/lib/types";
+import type { Call, DistributorOrder, DistributorSummary, Issue, Pool } from "@/lib/types";
+import { OutcomeChip } from "@/components/calls/bits";
+import { CallDetailModal } from "@/components/calls/IssueCalls";
+import { ReportIssueModal } from "@/components/calls/ReportIssueModal";
+import { IssueCard } from "./Issues";
 import { QrModal, type QrTarget } from "./QrModal";
 
 const DEMO_SHOP = /^Ramesh General Store$/i;
@@ -88,7 +92,8 @@ const DSTATUS = {
   refunded: { tone: "neutral" as const, label: "Refunded" },
 };
 
-function OrderCard({ o, i, onQr }: { o: DistributorOrder; i: number; onQr: (t: QrTarget) => void }) {
+function OrderCard({ o, i, onQr, issues, onIssue, onOpenCall }: { o: DistributorOrder; i: number; onQr: (t: QrTarget) => void; issues: Issue[]; onIssue: (p: Pool) => void; onOpenCall: (c: Call) => void }) {
+  const latest = issues[0];
   const [open, setOpen] = useState(o.pool.status === "funded");
   const pending = o.deliveries.filter((d) => d.status === "pending");
   const done = o.deliveries.length - pending.length;
@@ -107,10 +112,11 @@ function OrderCard({ o, i, onQr }: { o: DistributorOrder; i: number; onQr: (t: Q
       transition={{ delay: i * 0.06, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
       className="overflow-hidden rounded-3xl bg-surface hairline shadow-[var(--shadow-soft)]"
     >
+      <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-surface-2/50"
+        className={cn("flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-surface-2/50", o.pool.status === "funded" && "md:pr-[196px]")}
       >
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-surface-2 text-[28px]" aria-hidden>
           {o.pool.sku.emoji}
@@ -147,6 +153,14 @@ function OrderCard({ o, i, onQr }: { o: DistributorOrder; i: number; onQr: (t: Q
         </div>
         <ChevronDown className={cn("size-5 shrink-0 text-ink-3 transition-transform duration-300", open && "rotate-180")} />
       </button>
+      {o.pool.status === "funded" && (
+        <div className="px-5 pb-4 md:absolute md:right-14 md:top-1/2 md:-translate-y-1/2 md:p-0">
+          <Button size="sm" variant="outline" onClick={() => onIssue(o.pool)} aria-label={`Report an issue with ${o.pool.sku.name}`}>
+            <AlertTriangle className="size-3.5 text-warn" /> Report an issue
+          </Button>
+        </div>
+      )}
+      </div>
 
       <AnimatePresence initial={false}>
         {open && (
@@ -157,9 +171,15 @@ function OrderCard({ o, i, onQr }: { o: DistributorOrder; i: number; onQr: (t: Q
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="overflow-hidden"
           >
+            {latest && (
+              <div className="border-t border-line px-5 py-3">
+                <IssueCard issue={latest} i={0} onOpenCall={onOpenCall} defaultOpen embedded />
+              </div>
+            )}
             <ul className="border-t border-line">
               {rows.map((d) => {
                 const st = DSTATUS[d.status];
+                const answer = latest?.responses?.[d.merchant.id];
                 return (
                   <motion.li
                     layout
@@ -175,6 +195,7 @@ function OrderCard({ o, i, onQr }: { o: DistributorOrder; i: number; onQr: (t: Q
                         {d.cases} {d.cases === 1 ? "case" : "cases"} · {inr(d.amount_paise)}
                       </p>
                     </div>
+                    {answer && <OutcomeChip choice={answer.choice} />}
                     <Badge tone={st.tone}>{st.label}</Badge>
                     <div className="w-[120px] text-right">
                       {d.status === "pending" && o.pool.status === "funded" ? (
@@ -201,7 +222,12 @@ function OrderCard({ o, i, onQr }: { o: DistributorOrder; i: number; onQr: (t: Q
 function Dashboard() {
   const summary = useQuery("d:summary", api.dSummary, { interval: 3000 });
   const orders = useQuery("d:orders", api.dOrders, { interval: 3000 });
+  const issues = useQuery("d:issues", api.issues, { interval: 4000 });
   const [target, setTarget] = useState<QrTarget | null>(null);
+  const [issuePool, setIssuePool] = useState<Pool | null>(null);
+  const [openCall, setOpenCall] = useState<Call | null>(null);
+  const issuesFor = (poolId: string) => (issues.data ?? []).filter((x) => x.pool_id === poolId);
+  const cardProps = { issues: [] as Issue[], onIssue: setIssuePool, onOpenCall: setOpenCall };
 
   const funded = orders.data?.filter((o) => o.pool.status === "funded") ?? [];
   const settled = orders.data?.filter((o) => o.pool.status !== "funded") ?? [];
@@ -249,7 +275,7 @@ function Dashboard() {
         ) : (
           <div className="space-y-3">
             {funded.map((o, i) => (
-              <OrderCard key={o.pool.id} o={o} i={i} onQr={setTarget} />
+              <OrderCard key={o.pool.id} o={o} i={i} onQr={setTarget} {...cardProps} issues={issuesFor(o.pool.id)} />
             ))}
           </div>
         )}
@@ -262,12 +288,30 @@ function Dashboard() {
           </h2>
           <div className="space-y-3">
             {settled.map((o, i) => (
-              <OrderCard key={o.pool.id} o={o} i={i} onQr={setTarget} />
+              <OrderCard key={o.pool.id} o={o} i={i} onQr={setTarget} {...cardProps} issues={issuesFor(o.pool.id)} />
             ))}
           </div>
         </section>
       )}
 
+      {!!issues.data?.length && (
+        <section className="mt-10" aria-labelledby="issues-h">
+          <div className="mb-3 flex items-end justify-between">
+            <h2 id="issues-h" className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">
+              Issues &amp; shop answers
+            </h2>
+            <span className="text-[12.5px] text-ink-3">Mohalla Saathi (AI) calls each shop and records its answer</span>
+          </div>
+          <div className="space-y-3">
+            {issues.data.map((x, i) => (
+              <IssueCard key={x.id} issue={x} i={i} onOpenCall={setOpenCall} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <ReportIssueModal pool={issuePool} onClose={() => setIssuePool(null)} />
+      <CallDetailModal call={openCall} onClose={() => setOpenCall(null)} />
       <QrModal target={target} orders={orders.data} onClose={() => setTarget(null)} />
     </main>
   );

@@ -51,6 +51,30 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 8.0  # per Groq call (one retry)
     voice_llm_budget_seconds: float = 12.0  # whole voice turn; past this the rule-based parser answers
 
+    # phone calls (OpenLine SIM gateway on the venue laptop; the API only queues calls)
+    openline_url: str = "http://127.0.0.1:8787"
+    openline_api_key: str | None = None
+    openline_device_id: str | None = None  # empty = first connected phone
+    call_agent_host: str = "127.0.0.1"
+    call_agent_port: int = 9100
+    call_agent_ws_url: str = "ws://127.0.0.1:9100/agent"  # where the gateway connects for call audio
+    call_hours_start: int = 9  # IST; system-initiated calls only inside these hours
+    call_hours_end: int = 20
+    call_max_attempts: int = 2
+    call_retry_minutes: int = 2
+    call_max_seconds: int = 300
+    call_confirm_limit_paise: int = 1_000_000  # spoken "haan" can confirm up to ₹10,000; above that, tap in the app
+    call_tts_voice: str = "hi-IN-SwaraNeural"
+    call_tts_voice_en: str = "en-IN-NeerjaNeural"
+    call_stt_model: str = "whisper-large-v3-turbo"
+    call_queue_ttl_minutes: int = 30  # the worker never dials a call queued longer ago than this (stale rows)
+    call_require_audio: bool = True  # don't dial while the phone reports its call-audio helper isn't running
+    call_clock_sync_url: str | None = None  # hosted API base URL; the worker copies its demo clock (/demo/state)
+    # fallback LLMs for the call agent when Groq is slow or rate-limited (OpenAI-compatible, free models)
+    openrouter_api_key: str | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_models: str = "nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free"
+
     # chain
     chain_mode: str = "off"  # off | local | sepolia
     rpc_url: str | None = None

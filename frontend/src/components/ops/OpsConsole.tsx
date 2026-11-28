@@ -21,6 +21,11 @@ import { HexMap } from "./HexMap";
 import { KpiTiles } from "./KpiTiles";
 import { PoolsTable } from "./PoolsTable";
 import { TxFeed } from "./TxFeed";
+import { LiveCalls, type CallFocus } from "./LiveCalls";
+import { PhoneLinePill } from "./PhoneLinePill";
+import { PlaceCallModal, type PlaceCallPrefill } from "./PlaceCallModal";
+import { ReportIssueModal } from "@/components/calls/ReportIssueModal";
+import type { Pool } from "@/lib/types";
 
 const THEME_KEY = "mohalla.ops.theme";
 
@@ -85,6 +90,7 @@ function Header({ dark, toggle }: { dark: boolean; toggle: () => void }) {
             <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Demo time</span>
             <span className="text-[13px] font-medium text-ink tabular">{now ? fmtDemoTime(new Date(now).toISOString()) : "—"}</span>
           </div>
+          <PhoneLinePill />
           <ChainPill health={health.data} />
           <button
             onClick={toggle}
@@ -115,6 +121,10 @@ function Console({ dark }: { dark: boolean }) {
   const pools = useQuery("ops:pools", api.opsPools, { interval: 3000 });
   const txs = useQuery("ops:txs", api.opsTxs, { interval: 3000 });
   const hexes = useQuery("ops:hexes", api.opsHexes, { interval: 15000 });
+  const [focus, setFocus] = useState<CallFocus | null>(null);
+  const [place, setPlace] = useState<PlaceCallPrefill | null>(null);
+  const [issuePool, setIssuePool] = useState<Pool | null>(null);
+  const toCalls = () => document.getElementById("live-calls")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
     <main className="pb-32">
@@ -126,6 +136,10 @@ function Console({ dark }: { dark: boolean }) {
         <div className="mt-6">
           <KpiTiles kpis={kpis.data} />
         </div>
+      </section>
+
+      <section className="mx-auto mt-6 max-w-[1600px] px-6">
+        <LiveCalls focus={focus} setFocus={setFocus} onPlace={() => setPlace({})} />
       </section>
 
       <section className="mt-6 h-[58vh] min-h-[420px] border-y border-line" aria-label="Map">
@@ -140,14 +154,28 @@ function Console({ dark }: { dark: boolean }) {
       </section>
 
       <section className="mx-auto mt-4 max-w-[1600px] px-6">
-        <PoolsTable pools={pools.data} now={now} />
+        <PoolsTable
+          pools={pools.data}
+          now={now}
+          onCall={(p) => setPlace({ purpose: "pool_closing", context: { pool_id: p.id, sku: p.sku.name }, label: `${p.sku.emoji} ${p.sku.name} pool closes soon — call a shop to invite them.` })}
+          onIssue={setIssuePool}
+        />
       </section>
 
       <footer className="mx-auto mt-8 max-w-[1600px] px-6 text-[12px] text-ink-3">
         Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">OpenStreetMap contributors</a> · Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">Open-Meteo.com</a> · Map tiles © OpenStreetMap
       </footer>
 
-      <DemoDirector pools={pools.data} />
+      <DemoDirector pools={pools.data} onCallsStarted={toCalls} />
+      <PlaceCallModal
+        prefill={place}
+        onClose={() => setPlace(null)}
+        onPlaced={(c) => {
+          setFocus({ id: c.id, at: Date.now() });
+          toCalls();
+        }}
+      />
+      <ReportIssueModal pool={issuePool} onClose={() => setIssuePool(null)} />
     </main>
   );
 }

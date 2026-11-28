@@ -16,7 +16,7 @@ begin
   foreach t in array array['profiles','merchants','daily_sales','transactions','skus','distributors','schemes',
                            'inventory','category_mix','invoices','forecasts','nudges','pools','pool_invites',
                            'pool_commitments','deliveries','loans','trust_scores','chain_txs','pending_actions',
-                           'demo_snapshots']
+                           'demo_snapshots','merchant_contacts','issues','calls','call_turns','worker_status']
   loop
     execute format('alter table public.%I enable row level security', t);
   end loop;

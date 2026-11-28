@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, ChevronRight, Clock, Users, Wallet } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock, Phone, Users, Wallet } from "lucide-react";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { useLang } from "@/lib/i18n";
@@ -14,6 +14,7 @@ import { SoundboxCard } from "@/components/merchant/SoundboxCard";
 import { ForecastCard, ForecastSheet } from "@/components/merchant/Forecast";
 import { MiniProgress, TrustRing } from "@/components/merchant/bits";
 import { LangToggle, SignOutButton } from "@/components/merchant/MHeader";
+import { CallMeRow, LiveCallCard } from "@/components/merchant/calls";
 import type { HomeResponse, Pool } from "@/lib/types";
 
 const rise = {
@@ -42,6 +43,9 @@ export default function MerchantHome() {
           </h1>
         </div>
         <div className="flex items-center gap-2 pt-1">
+          <Link href="/m/calls" aria-label={lang === "hi" ? "फ़ोन और कॉल" : "Phone & calls"} className="grid size-8 place-items-center rounded-full bg-surface-2 text-ink-3 transition hover:text-ink">
+            <Phone className="size-4" />
+          </Link>
           <LangToggle />
           <SignOutButton />
         </div>
@@ -59,6 +63,7 @@ export default function MerchantHome() {
         </div>
       ) : (
         <motion.div initial="hidden" animate="show" className="space-y-6">
+          <LiveCallCard className="-mb-2" />
           <motion.div custom={0} variants={rise}>
             <SoundboxCard nudges={h.nudges} />
           </motion.div>
@@ -119,7 +124,11 @@ export default function MerchantHome() {
             </div>
           </motion.section>
 
-          <motion.div custom={5} variants={rise} className="flex items-center justify-between rounded-[24px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
+          <motion.div custom={5} variants={rise}>
+            <CallMeRow />
+          </motion.div>
+
+          <motion.div custom={6} variants={rise} className="flex items-center justify-between rounded-[24px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
             <div className="flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
                 <Wallet className="size-5" />

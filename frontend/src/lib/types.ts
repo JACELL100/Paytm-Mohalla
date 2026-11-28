@@ -312,6 +312,108 @@ export interface OpsKpis {
   series: { day: string; gmv_paise: number; savings_paise: number }[];
 }
 
+/* ---------------------------------------------------------------- phone calls (AI calling agent) */
+
+export type CallStatus = "queued" | "dialing" | "ringing" | "in_call" | "completed" | "no_answer" | "failed" | "cancelled";
+export type CallPurpose = "issue" | "pool_closing" | "delivery" | "repayment" | "assist" | "test";
+
+export interface Contact {
+  phone: string | null;
+  phone_masked: string | null;
+  consent: boolean;
+  consent_at: string | null;
+  lang: Lang;
+}
+
+export interface CallTurn {
+  role: "agent" | "caller" | "system";
+  text: string;
+  at: string;
+}
+
+export interface Call {
+  id: string;
+  purpose: CallPurpose;
+  status: CallStatus;
+  channel: "pstn" | "web";
+  to_masked: string;
+  lang: Lang;
+  merchant: { id: string; name: string; owner_name: string } | null;
+  context: {
+    sku?: string;
+    sku_hi?: string;
+    distributor?: string;
+    issue_kind?: string;
+    note?: string;
+    eta?: string | null;
+    cases?: number;
+    pool_id?: string;
+    [k: string]: unknown;
+  };
+  outcome: { choice?: string; note?: string; summary?: string; actions?: string[] };
+  error: string | null;
+  attempts: number;
+  issue_id: string | null;
+  requested_by: "system" | "ops" | "distributor" | "merchant";
+  created_at: string;
+  answered_at: string | null;
+  ended_at: string | null;
+  duration_seconds: number | null;
+  /** only on GET /calls/{id} */
+  turns?: CallTurn[];
+}
+
+export type IssueKind = "delayed" | "short_stock" | "cannot_deliver" | "other";
+
+export interface Issue {
+  id: string;
+  pool_id: string | null;
+  kind: IssueKind;
+  kind_label: string;
+  note: string;
+  eta: string | null;
+  context: { sku?: string; sku_hi?: string; distributor?: string; pool_id?: string; [k: string]: unknown };
+  /** keyed by merchant_id */
+  responses: Record<string, { choice: string; note?: string; at: string }>;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface IssueReportResponse {
+  issue: Issue;
+  calls: Call[];
+  skipped: string[];
+}
+
+export interface GatewayStatus {
+  online: boolean;
+  phone_connected: boolean;
+  audio_ready?: boolean;
+  device?: { id: string; name?: string } | null;
+  health?: { battery?: number; signal?: number; carrier?: string; network?: string } | null;
+  reason: string | null;
+  active_call_id?: string | null;
+  updated_at: string | null;
+}
+
+export interface CallContact {
+  merchant: { id: string; name: string; owner_name: string; area_name: string };
+  phone: null;
+  phone_masked: string | null;
+  consent: boolean;
+  consent_at: string | null;
+  lang: Lang;
+}
+
+export interface PlaceCallBody {
+  purpose: CallPurpose;
+  merchant_id?: string;
+  to_number?: string;
+  consent_confirmed?: boolean;
+  lang?: Lang;
+  context?: Record<string, unknown>;
+}
+
 export interface OpsHex {
   h3: string;
   center: { lat: number; lng: number };

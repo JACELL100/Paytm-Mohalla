@@ -8,7 +8,8 @@ import { invalidate, useQuery } from "@/lib/query";
 import { useLang } from "@/lib/i18n";
 import { speak, type SpeakHandle } from "@/lib/speech";
 import { cn } from "@/lib/format";
-import { MHeader } from "@/components/merchant/MHeader";
+import { LangToggle, MHeader } from "@/components/merchant/MHeader";
+import { CallMeButton, LiveCallCard } from "@/components/merchant/calls";
 import { Waveform } from "@/components/merchant/Waveform";
 import { ConfirmCard } from "@/components/merchant/ConfirmCard";
 import { toast } from "@/components/ui/Toaster";
@@ -266,9 +267,19 @@ export default function TalkPage() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <MHeader title={t("saathi")} subtitle={<span className="inline-flex items-center gap-1"><Sparkles className="size-3" /> AI · हिंदी / Hinglish</span>} />
+      <MHeader
+        title={t("saathi")}
+        subtitle={<span className="inline-flex items-center gap-1"><Sparkles className="size-3" /> AI · हिंदी / Hinglish</span>}
+        right={
+          <>
+            <CallMeButton variant="icon" />
+            <LangToggle />
+          </>
+        }
+      />
 
       <div className="flex-1 space-y-3 px-4 pb-[200px]">
+        <LiveCallCard className="mb-1" />
         <AnimatePresence initial={false}>
           {msgs.map((m, i) => (
             <motion.div
