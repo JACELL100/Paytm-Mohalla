@@ -12,7 +12,7 @@ export function FinalCta() {
   const [tgOpen, setTgOpen] = useState(false);
 
   return (
-    <section className="bg-[#020612] px-3 py-20 sm:px-5 sm:py-28">
+    <section className="dark bg-[#020612] px-3 py-20 text-white sm:px-5 sm:py-28">
       <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] border border-[#00BAF2]/30 bg-gradient-to-br from-[#003E9E] via-[#00225E] to-[#020817] px-6 py-16 text-center text-white shadow-[0_30px_90px_-20px_rgba(0,186,242,0.35)] sm:px-12 sm:py-24">
         <div aria-hidden className="absolute -top-40 left-1/2 h-80 w-[90%] -translate-x-1/2 rounded-full bg-[#00BAF2]/25 blur-[90px]" />
         <div aria-hidden className="bg-grid absolute inset-0 opacity-[0.1] [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
@@ -64,7 +64,7 @@ export function FinalCta() {
 
 export function Footer() {
   return (
-    <footer className="border-t border-white/8 bg-[#020612]">
+    <footer className="dark border-t border-white/8 bg-[#020612] text-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="flex items-center gap-4">
           <Logo size={24} paytmPrefix />

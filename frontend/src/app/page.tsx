@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function LandingPage() {
   return (
-    <div className="dark overflow-x-clip bg-[#020612] text-[#eef4ff]">
+    <div className="overflow-x-clip bg-[#040B1A]">
       <SmoothScroll />
       <Nav />
       <main>

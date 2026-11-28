@@ -2,26 +2,42 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { motion } from "motion/react";
-import { ArrowRight, Play, Send, Sparkles, Volume2 } from "lucide-react";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { ArrowRight, Play, Send, Volume2 } from "lucide-react";
 import { easeOutExpo } from "@/lib/motion";
-import { HeroBackgroundCanvas } from "./HeroBackgroundCanvas";
-import { MohallaVisual } from "./MohallaVisual";
 import { TelegramBotModal } from "@/components/ui/TelegramBotModal";
 
-const rise = (delay: number) => ({
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.85, ease: easeOutExpo, delay },
-});
-
-const WAVE_BARS = [0.42, 0.92, 0.64, 1, 0.5, 0.88, 0.36, 0.78, 0.56, 0.94, 0.45];
+const WAVE_BARS = [0.42, 0.92, 0.64, 1, 0.5, 0.88, 0.36, 0.78, 0.56];
 
 export function Hero() {
   const [speaking, setSpeaking] = useState(false);
   const [tgOpen, setTgOpen] = useState(false);
+  const reduce = useReducedMotion();
 
-  const playSoundboxDemo = () => {
+  // Single orchestrated motion moment: GPU-composited multi-plane pointer parallax
+  const px = useMotionValue(0);
+  const py = useMotionValue(0);
+  const sx = useSpring(px, { stiffness: 120, damping: 22 });
+  const sy = useSpring(py, { stiffness: 120, damping: 22 });
+
+  const bgX = useTransform(sx, [-0.5, 0.5], [10, -10]);
+  const bgY = useTransform(sy, [-0.5, 0.5], [6, -6]);
+  const mastX = useTransform(sx, [-0.5, 0.5], [18, -18]);
+  const fgX = useTransform(sx, [-0.5, 0.5], [-24, 24]);
+  const fgY = useTransform(sy, [-0.5, 0.5], [-14, 14]);
+
+  const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (reduce) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    px.set((e.clientX - r.left) / r.width - 0.5);
+    py.set((e.clientY - r.top) / r.height - 0.5);
+  };
+  const onPointerLeave = () => {
+    px.set(0);
+    py.set(0);
+  };
+
+  const playSoundbox = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setSpeaking((s) => !s);
       return;
@@ -43,156 +59,172 @@ export function Hero() {
   };
 
   return (
-    <section className="relative flex min-h-[94dvh] items-center overflow-hidden bg-[#020612] pb-20 pt-24 sm:pt-28 lg:pb-24 lg:pt-28">
-      <HeroBackgroundCanvas />
-
-      {/* Volumetric spotlight gradients (static GPU layers) */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 left-1/3 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,186,242,0.16),transparent)]" />
-        <div className="absolute bottom-0 right-0 h-[480px] w-[620px] rounded-full bg-[radial-gradient(closest-side,rgba(0,41,112,0.38),transparent)]" />
-      </div>
-
-      {/* Interleaved depth masthead behind the hero stage */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-14 select-none overflow-hidden text-center font-display text-[13vw] font-bold leading-none tracking-[-0.06em] text-white/[0.025] lg:text-[170px]"
+    <section
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
+      className="relative isolate flex min-h-[100dvh] items-center overflow-hidden bg-[#040B1A] pb-16 pt-24 text-white lg:pb-20 lg:pt-24"
+    >
+      {/* z-0: Art-directed Mumbai Marol dusk street environment plate */}
+      <motion.div
+        style={reduce ? undefined : { x: bgX, y: bgY, scale: 1.04 }}
+        aria-hidden="true"
+        className="gpu pointer-events-none absolute inset-0 z-0"
       >
-        PAYTM MOHALLA
-      </div>
+        <img
+          src="/art/hero-bg.webp"
+          alt=""
+          role="presentation"
+          loading="eager"
+          className="h-full w-full object-cover object-right opacity-90"
+        />
+      </motion.div>
 
-      <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.03fr_1fr] lg:gap-12">
-        {/* Left Command Column */}
-        <div>
-          <motion.div {...rise(0)} className="inline-flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#00BAF2]/30 bg-[#06122B]/90 px-3.5 py-1.5 text-[12px] font-semibold tracking-wide text-white shadow-[0_0_24px_-6px_rgba(0,186,242,0.5)]">
-              <span className="relative flex size-2">
-                <span className="absolute inset-0 animate-ping rounded-full bg-[#00BAF2] opacity-80" />
-                <span className="relative size-2 rounded-full bg-[#00BAF2]" />
-              </span>
-              <span>
-                Pay<span className="text-[#00BAF2]">tm</span> for Business · Soundbox AI
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#00E589]/30 bg-[#00E589]/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#00E589]">
-              <Sparkles className="size-3" /> SEPOLIA LIVE
-            </span>
-          </motion.div>
+      {/* z-5: Directional atmospheric scrim (protects stage-left editorial legibility) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[5] bg-[linear-gradient(90deg,rgba(4,11,26,0.97)_0%,rgba(4,11,26,0.9)_38%,rgba(4,11,26,0.48)_64%,rgba(4,11,26,0.18)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(4,11,26,0.94)_0%,rgba(4,11,26,0.82)_55%,rgba(4,11,26,0.95)_100%)]"
+      />
 
-          <motion.h1
-            {...rise(0.06)}
-            className="font-display mt-5 text-balance text-[40px] font-bold leading-[1.0] tracking-[-0.04em] text-white sm:text-[56px] lg:text-[64px]"
-          >
+      {/* z-15: Interleaved back masthead behind the 3D Soundbox cutout */}
+      <motion.div
+        style={reduce ? undefined : { x: mastX }}
+        aria-hidden="true"
+        className="gpu pointer-events-none absolute inset-x-0 top-[15%] z-[15] select-none overflow-hidden px-6 lg:text-right"
+      >
+        <p className="font-display text-[19vw] font-bold leading-[0.85] tracking-[-0.06em] text-white/[0.045] lg:pr-8 lg:text-[180px]">
+          MOHALLA
+        </p>
+      </motion.div>
+
+      {/* z-20 & z-50: Asymmetric 12-col editorial + diorama composite */}
+      <div className="relative z-20 mx-auto grid w-full max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-8">
+        {/* Stage-Left Editorial Column (cols 1–6) */}
+        <div className="relative z-50 lg:col-span-6">
+          <div className="inline-flex items-center gap-2.5 rounded-full border border-[#00BAF2]/35 bg-[#040B1A]/80 px-3.5 py-1.5 backdrop-blur-md">
+            <span className="size-2 rounded-full bg-[#00BAF2] shadow-[0_0_10px_#00BAF2]" />
+            <span className="text-[12px] font-semibold tracking-wide text-white">
+              Pay<span className="text-[#00BAF2]">tm</span> for Business
+            </span>
+            <span className="h-3 w-px bg-white/20" />
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#7CE0FF]">Marol Pilot</span>
+          </div>
+
+          <h1 className="font-display mt-6 text-balance text-[42px] font-bold leading-[0.98] tracking-[-0.04em] text-white sm:text-[58px] lg:text-[66px]">
             One kirana is small.{" "}
-            <span className="text-gradient-brand">Fifty kiranas buy like a chain.</span>
-          </motion.h1>
+            <span className="bg-[linear-gradient(125deg,#FFFFFF_0%,#7CE0FF_48%,#00BAF2_100%)] bg-clip-text text-transparent">
+              Fifty buy like a chain.
+            </span>
+          </h1>
 
-          <motion.p {...rise(0.12)} className="mt-5 max-w-xl text-pretty text-[16.5px] leading-relaxed text-[#A6B8D8] sm:text-[18px]">
-            Mohalla turns neighbouring Paytm merchants into one bulk buyer. AI forecasts street demand, pools ≥5 shops to
-            unlock distributor discount slabs, and locks escrow until Delivery QR scan.
-          </motion.p>
+          <p className="mt-5 max-w-lg text-pretty text-[16.5px] leading-[1.6] text-[#B8C7E0] sm:text-[18px]">
+            Mohalla pools neighbouring Paytm merchants into one wholesale order to unlock 4–6% distributor slabs, backed by
+            all-or-nothing escrow and Hindi Soundbox voice commit.
+          </p>
 
-          <motion.p {...rise(0.15)} lang="hi" className="lang-hi mt-2.5 text-[14.5px] font-medium text-[#52DCFF]">
+          <p lang="hi" className="lang-hi mt-2.5 text-[15px] font-medium text-[#52DCFF]">
             एक दुकान छोटी है — पूरा मोहल्ला मिलकर बड़ा है।
-          </motion.p>
+          </p>
 
-          {/* Interactive Paytm AI Soundbox Deck */}
-          <motion.button
+          {/* Interactive Soundbox Voice Strip */}
+          <button
             type="button"
-            onClick={playSoundboxDemo}
-            {...rise(0.18)}
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.99 }}
-            className="group mt-6 flex w-full max-w-xl items-center gap-3.5 rounded-2xl border border-[#00BAF2]/30 bg-gradient-to-r from-[#002970]/90 via-[#041D4D]/95 to-[#06122E]/95 p-3.5 text-left shadow-[0_18px_40px_-14px_rgba(0,186,242,0.4)] transition hover:border-[#38D9FF]/60"
+            onClick={playSoundbox}
+            className="group mt-6 flex w-full max-w-lg items-center gap-3.5 rounded-2xl border border-[#00BAF2]/30 bg-[#071530]/90 p-3 text-left backdrop-blur-md transition-colors hover:border-[#38D9FF]/70"
           >
-            <div className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-[#00BAF2]/15 text-[#38D9FF] ring-1 ring-[#00BAF2]/40">
-              {speaking ? <Volume2 className="size-5 animate-pulse" /> : <Play className="size-4.5 translate-x-0.5" />}
-            </div>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#00BAF2] text-[#040B1A] shadow-[0_6px_20px_-4px_rgba(0,186,242,0.8)]">
+              {speaking ? <Volume2 className="size-5 animate-pulse" /> : <Play className="size-4 translate-x-0.5 fill-current" />}
+            </span>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#52DCFF]">
-                  {speaking ? "SOUNDBOX SPEAKING…" : "TAP TO HEAR SOUNDBOX AI"}
-                </span>
-                <span className="text-[10.5px] text-white/50">· Hindi Voice Commit</span>
-              </div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7CE0FF]">
+                {speaking ? "Speaking in Hindi…" : "Hear Paytm AI Soundbox"}
+              </p>
               <p lang="hi" className="lang-hi truncate text-[13.5px] font-medium text-white">
                 “रमेश जी, 40 केस कोला पूल 6% छूट पर खुला है — हाँ बोलें!”
               </p>
             </div>
-            <div aria-hidden className="flex h-7 items-center gap-[3px] pr-1">
-              {WAVE_BARS.map((h, idx) => (
+            <div aria-hidden="true" className="flex h-6 items-center gap-[3px] pr-1">
+              {WAVE_BARS.map((h, i) => (
                 <motion.span
-                  key={idx}
+                  key={i}
                   className="w-[3px] origin-center rounded-full bg-[#38D9FF]"
-                  style={{ height: 24 }}
-                  animate={
+                  style={{ height: 20 }}
+                  animate={speaking ? { scaleY: [0.3, h, 0.25, h * 0.9] } : { scaleY: h * 0.45 }}
+                  transition={
                     speaking
-                      ? { scaleY: [0.3, h, 0.25, h * 0.9] }
-                      : { scaleY: [h * 0.4, h * 0.75, h * 0.4] }
+                      ? { duration: 0.5 + (i % 3) * 0.12, repeat: Infinity, repeatType: "mirror", delay: i * 0.05 }
+                      : { duration: 0.25 }
                   }
-                  transition={{
-                    duration: speaking ? 0.55 + (idx % 3) * 0.12 : 1.4 + (idx % 3) * 0.2,
-                    repeat: Infinity,
-                    repeatType: "mirror",
-                    ease: "easeInOut",
-                    delay: idx * 0.06,
-                  }}
                 />
               ))}
             </div>
-          </motion.button>
+          </button>
 
-          {/* Action Dock */}
-          <motion.div {...rise(0.24)} className="mt-7 flex flex-wrap items-center gap-3">
-            <motion.span whileTap={{ scale: 0.97 }} whileHover={{ y: -2 }} className="inline-flex">
-              <Link
-                href="/login"
-                className="group inline-flex h-12 items-center gap-2 rounded-2xl bg-gradient-to-r from-[#00BAF2] to-[#38D9FF] px-6 text-[15px] font-bold text-[#020612] shadow-[0_14px_34px_-10px_rgba(0,186,242,0.85)] transition hover:brightness-110"
-              >
-                Launch Live Demo
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-              </Link>
-            </motion.span>
-            <motion.span whileTap={{ scale: 0.97 }} className="inline-flex">
-              <button
-                type="button"
-                onClick={() => setTgOpen(true)}
-                className="inline-flex h-12 items-center gap-2 rounded-2xl border border-[#229ED9]/45 bg-[#06152F]/90 px-4 text-[14px] font-semibold text-[#7CE0FF] transition hover:border-[#38D9FF] hover:bg-[#0A2147]"
-              >
-                <Send className="size-4 text-[#229ED9]" />
-                Telegram Bot
-              </button>
-            </motion.span>
-            <a
-              href="#how"
-              className="inline-flex h-12 items-center rounded-2xl border border-white/12 px-4 text-[14px] font-medium text-[#A6B8D8] transition hover:border-white/25 hover:text-white"
+          {/* Primary Actions */}
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link
+              href="/login"
+              className="group inline-flex h-12 items-center gap-2 rounded-xl bg-[#00BAF2] px-6 text-[15px] font-bold text-[#040B1A] shadow-[0_14px_34px_-10px_rgba(0,186,242,0.85)] transition hover:bg-[#38D9FF]"
             >
-              7-Step Flow
-            </a>
-          </motion.div>
+              Open Live Demo
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setTgOpen(true)}
+              className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/18 bg-white/[0.06] px-4 text-[14px] font-semibold text-white backdrop-blur-md transition hover:border-[#00BAF2]/60 hover:bg-white/[0.1]"
+            >
+              <Send className="size-4 text-[#38D9FF]" />
+              @PaytmMohallaAlertBot
+            </button>
+          </div>
 
-          {/* Tactical Telemetry Bar */}
-          <motion.dl {...rise(0.3)} className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-5">
+          <dl className="mt-8 grid max-w-md grid-cols-3 gap-6 border-t border-white/12 pt-5">
             {[
-              ["4–6%", "Slab discount unlocked", "text-[#00E589]"],
-              ["₹0", "Gas paid by merchants", "text-[#38D9FF]"],
-              ["≥5", "Shops per pool privacy", "text-white"],
-            ].map(([k, v, cls]) => (
+              ["4–6%", "Slab discount"],
+              ["₹0", "Merchant gas"],
+              ["≥5", "Shops per pool"],
+            ].map(([k, v]) => (
               <div key={v}>
                 <dt className="sr-only">{v}</dt>
-                <dd className={`tabular font-display text-[24px] font-bold tracking-[-0.03em] ${cls}`}>{k}</dd>
-                <dd className="mt-0.5 text-[11.5px] leading-snug text-[#7C91B8]">{v}</dd>
+                <dd className="tabular font-display text-[24px] font-bold text-white">{k}</dd>
+                <dd className="text-[12px] text-[#8FA3C7]">{v}</dd>
               </div>
             ))}
-          </motion.dl>
+          </dl>
         </div>
 
-        {/* Right 3D Diorama Stage */}
+        {/* Stage-Right 3D Diorama Centerpiece (cols 7–12) */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 24 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 1.0, ease: easeOutExpo, delay: 0.14 }}
+          style={reduce ? undefined : { x: fgX, y: fgY }}
+          initial={{ opacity: 0, y: 24, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 1.0, ease: easeOutExpo, delay: 0.1 }}
+          className="gpu relative z-20 flex flex-col items-center lg:col-span-6"
         >
-          <MohallaVisual />
+          {/* Ambient glow behind Soundbox */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 size-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,186,242,0.34),transparent_72%)] sm:size-[460px]"
+          />
+
+          <img
+            src="/art/hero-soundbox.png"
+            alt="Paytm AI Soundbox smart speaker diorama with pooled beverage crates"
+            loading="eager"
+            className="relative z-20 w-full max-w-[440px] select-none object-contain drop-shadow-[0_32px_48px_rgba(0,0,0,0.65)] lg:max-w-[500px]"
+          />
+
+          {/* Compact tactile status ledger anchored cleanly below Soundbox (zero text-art collision) */}
+          <div className="relative z-30 -mt-3 flex w-full max-w-[420px] items-center justify-between gap-4 rounded-2xl border border-white/15 bg-[#06122B]/90 px-4 py-3 backdrop-blur-xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.85)]">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7CE0FF]">Cola 2L · Marol Pool</p>
+              <p className="mt-0.5 text-[14px] font-semibold text-white">40 / 40 cases · 6% off</p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#00E589]/15 px-3 py-1 font-mono text-[11px] font-bold text-[#00E589]">
+              <span className="size-1.5 rounded-full bg-[#00E589]" />
+              ESCROW LOCKED
+            </span>
+          </div>
         </motion.div>
       </div>
 

@@ -31,7 +31,7 @@ function Pill({ t }: { t: string }) {
 export function TechStrip() {
   const reduce = useReducedMotion();
   return (
-    <section aria-label="Technology" className="border-y border-white/8 bg-[#030817] py-14">
+    <section aria-label="Technology" className="dark border-y border-white/8 bg-[#030817] py-14 text-white">
       <Reveal className="mx-auto max-w-6xl px-5 text-center sm:px-8">
         <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#52DCFF]">
           Open Models · Open Rails · Real Telemetry

@@ -71,7 +71,7 @@ export function HowItWorks() {
   const step = STEPS[active];
 
   return (
-    <section id="how" aria-label="How it works" className="relative bg-[#020612]">
+    <section id="how" aria-label="How it works" className="dark relative bg-[#040B1A] text-white">
       <div ref={ref} style={{ height: `${STEPS.length * 70 + 40}vh` }} className="relative">
         <div className="sticky top-0 flex h-dvh items-center overflow-hidden">
           <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 pt-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:pt-0">
