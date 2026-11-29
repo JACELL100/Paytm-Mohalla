@@ -138,7 +138,9 @@ export function ConfirmCard({
               </div>
             </div>
           )}
-          <p className="rounded-2xl bg-surface-2 p-3.5 text-[14.5px] leading-relaxed text-ink">{lang === "hi" ? action.summary_hi : action.summary_en}</p>
+          <p className="rounded-2xl bg-surface-2 p-3.5 text-[14.5px] leading-relaxed text-ink">
+            {lang === "hi" ? action.summary_hi : action.summary_en}
+          </p>
           <div className="mt-2 divide-y divide-line">
             <Row label={t("cases")} value={p.cases} />
             <Row label={t("total")} value={inr(p.amount_paise)} strong />

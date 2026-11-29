@@ -8,6 +8,7 @@ import type {
   Cell,
   DistributorOnboardingBody,
   DistributorProfile,
+  GeoPincode,
   GeoPlace,
   MerchantOnboardingBody,
   OnboardingOptions,
@@ -30,6 +31,8 @@ export const liveApi = {
   cellsAround: (lat: number, lng: number, radius_km: number) =>
     get<Cell[]>(`/geo/cells?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}&radius_km=${radius_km}`),
   cells: (ids: string[]) => get<Cell[]>(`/geo/cells?cells=${ids.map(enc).join(",")}`),
+  pincode: (pin: string) => get<GeoPincode>(`/geo/pincode/${enc(pin)}`),
+  cellsForPincodes: (pins: string[]) => get<Cell[]>(`/geo/cells?pincodes=${pins.map(enc).join(",")}`),
   onboardMerchant: (b: MerchantOnboardingBody) => post<MeResponse>("/onboarding/merchant", b),
   onboardDistributor: (b: DistributorOnboardingBody) => post<MeResponse>("/onboarding/distributor", b),
 

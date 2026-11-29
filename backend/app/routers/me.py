@@ -23,7 +23,7 @@ def merchant_dict(m: Merchant | None) -> dict | None:
     return {"id": str(m.id), "name": m.name, "owner_name": m.owner_name, "category": m.category, "lat": m.lat,
             "lng": m.lng, "h3_r8": m.h3_r8, "lang": m.lang if m.lang in ("hi", "en") else "hi",
             "wallet_address": m.wallet_address, "area_name": m.area_name, "h3_r7": m.h3_r7,
-            "is_simulated": bool(getattr(m, "is_simulated", False))}
+            "pincode": getattr(m, "pincode", None), "is_simulated": bool(getattr(m, "is_simulated", False))}
 
 
 def distributor_dict(d: Distributor | None) -> dict | None:
@@ -31,7 +31,7 @@ def distributor_dict(d: Distributor | None) -> dict | None:
         return None
     return {"id": str(d.id), "name": d.name, "wallet_address": d.wallet_address, "phone": getattr(d, "phone", None),
             "coverage_h3": list(d.coverage_h3 or []), "categories": list(d.categories or []),
-            "is_simulated": bool(getattr(d, "is_simulated", False))}
+            "pincodes": list(getattr(d, "pincodes", None) or []), "is_simulated": bool(getattr(d, "is_simulated", False))}
 
 
 def me_dict(u: CurrentUser) -> dict:

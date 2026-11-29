@@ -262,11 +262,13 @@ interface SchemeReach { merchants: number;   // real shops in coverage
 | Method | Path | Who | Body | Response |
 |---|---|---|---|---|
 | GET | `/onboarding/options` | signed in | | `OnboardingOptions` |
-| GET | `/geo/reverse?lat=&lng=` | signed in | | `GeoPlace` (never fails: `source:'none'` when OSM is unreachable) |
+| GET | `/geo/reverse?lat=&lng=` | signed in | | `GeoPlace` `{lat, lng, h3_r7, h3_r8, area_name, postcode, source}` (never fails: `source:'none'` when OSM is unreachable; `postcode` = the 6-digit PIN at that spot or null) |
 | GET | `/geo/cells?lat=&lng=&radius_km=` | signed in | | `Cell[]` (H3 res-7 cells whose centre is within `radius_km`, 0.5–15, of the pin; at least the pin's cell) |
 | GET | `/geo/cells?cells=a,b,c` | signed in | | `Cell[]` for those res-7 cells |
-| POST | `/onboarding/merchant` | role null/merchant | `{shop_name, owner_name, category, lang, lat, lng, area_name?, phone?, consent?}` | `MeResponse` (creates the shop with a fresh wallet, or updates the caller's own real shop; `phone` + `consent` = same as `PUT /m/contact`, 422 if the number is invalid) |
-| POST | `/onboarding/distributor` | role null/distributor | `{company_name, phone?, coverage_h3?: string[], center?: {lat,lng}, radius_km?, categories?: string[], wallet_address?}` | `MeResponse` (coverage = the given res-7 cells, or the cells within `radius_km` of `center`; `wallet_address` = optional payout address, else one is derived) |
+| GET | `/geo/pincode/{pin}` | signed in | | `{pincode, lat, lng, radius_km, area_name, localities[], district, state, h3_r7, source}` (OSM Nominatim centre + India Post localities, cached; `radius_km` from the PIN's OSM outline, else 2.5; 422 not 6 digits, 404 unknown, 503 both sources down) |
+| GET | `/geo/cells?pincodes=400059,400072` | signed in | | `Cell[]`: res-7 cells within each PIN's `radius_km` of its centre (max 30 PINs) |
+| POST | `/onboarding/merchant` | role null/merchant | `{shop_name, owner_name, category, lang, lat, lng, area_name?, pincode?, phone?, consent?}` | `MeResponse` (creates the shop with a fresh wallet, or updates the caller's own real shop; `phone` + `consent` = same as `PUT /m/contact`, 422 if the number is invalid) |
+| POST | `/onboarding/distributor` | role null/distributor | `{company_name, phone?, coverage_h3?: string[], pincodes?: string[], center?: {lat,lng}, radius_km?, categories?: string[], wallet_address?}` | `MeResponse` (coverage = the given res-7 cells, else the cells over `pincodes`, else the cells within `radius_km` of `center`; `pincodes` are saved on the distributor; `wallet_address` = optional payout address, else one is derived) |
 | GET | `/d/profile` | distributor | | `{distributor: Distributor, coverage: Cell[]}` |
 | PATCH | `/d/profile` | distributor | same fields as onboarding, all optional | same as GET |
 | GET | `/d/catalogue` | distributor, ops | | `CatalogueSku[]` |
@@ -438,3 +440,29 @@ Without credentials, test the webhook with the shared secret:
 New env vars (all optional): `SALES_UPLOAD_MAX_MB`, `SALES_MIN_DAYS_FOR_OWN_FORECAST`, `WEATHER_LIVE`,
 `WEATHER_CACHE_SECONDS`, `INVOICE_MAX_MB`, `VISION_TIMEOUT_SECONDS`, `TOPUP_DAILY_CAP_PAISE`, `PAYTM_MID`,
 `PAYTM_MERCHANT_KEY`, `PAYTM_WEBSITE`, `PAYTM_HOST`, `PAYTM_CALLBACK_URL`, `PAYTM_WEBHOOK_SECRET`.
+
+## Supply Risk Engine
+
+Watches news, commodity markets and the rain forecast; warns the **distributor** which products they supply, and
+which of their open / funded pools, may arrive late or cost more, so they can warn shops early (e.g. with "Report an
+issue"). It informs and never blocks an order; shops don't see it. Code: `backend/app/services/supply_risk.py`,
+screen: `/d/supply` (polls every 15 s) plus a strip and per-order chips on `/d`.
+
+- `GET /supply-risk` (distributor or ops; a distributor sees its `categories`, `?all=true` for everything) ->
+  `{status, drivers[], products[{sku, risk}], scenarios[], my_pools[], categories}`. `my_pools` (distributor only):
+  `[{pool_id, status: open|funded, sku, target_cases, committed_cases, shops, delivery_deadline, area_name, risk}]`
+  for its pools whose product is at medium/high risk, riskiest first. `categories: null` = not filtered.
+- `GET /supply-risk/{sku_code}` (distributor or ops) -> `{sku, risk}`
+- `POST /supply-risk/refresh` (distributor or ops) "Check now": re-fetch the feeds unless another refresh is running
+  or the last one was under 5 minutes ago; returns the same body as `GET /supply-risk`
+- `POST /ops/supply-risk/refresh` (ops) re-fetch every feed now
+- `POST /ops/supply-risk/scenarios/{black_sea_war|truckers_strike|sugar_crunch}` (ops) inject a demo scenario
+- `DELETE /ops/supply-risk/scenarios` (ops) remove them
+
+`SupplyRisk` (also on `Pool.supply_risk` in distributor / ops views, e.g. `GET /d/orders`; `null` for shops and until
+the engine has data): `{sku_code, level: low|medium|high, score, delay_days, price_pressure, title_en, title_hi,
+reason_en, reason_hi, drivers[{key, label, label_hi, score, exposure, impact, ai}], evidence[{title, url, source,
+kind: news|market|weather|scenario, published_at, age_hours, simulated, severity}], simulated, ai, checked_at}`.
+
+Evidence with `simulated: true` comes from a demo scenario and must be labelled as such.
+

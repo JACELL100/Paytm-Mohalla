@@ -35,6 +35,7 @@ class MerchantOnboarding(BaseModel):
     lat: float
     lng: float
     area_name: str | None = Field(default=None, max_length=200)
+    pincode: str | None = Field(default=None, max_length=10)
     phone: str | None = Field(default=None, max_length=40)
     consent: bool = False
 
@@ -45,6 +46,7 @@ class DistributorOnboarding(BaseModel):
     coverage_h3: list[str] | None = None
     center: LatLng | None = None
     radius_km: float | None = Field(default=None, ge=0.5, le=15)
+    pincodes: list[str] | None = Field(default=None, max_length=30)  # PINs served; coverage is built from them
     categories: list[str] | None = None
     wallet_address: str | None = Field(default=None, max_length=60)
 
@@ -90,16 +92,24 @@ async def geo_reverse(lat: float = Query(...), lng: float = Query(...), user: Cu
     return await onboarding.reverse_geocode(lat, lng)
 
 
+@router.get("/geo/pincode/{pincode}")
+async def geo_pincode(pincode: str, user: CurrentUser = Depends(current_user)):
+    """A 6-digit PIN -> centre, size (radius_km) and locality names (OSM Nominatim + India Post)."""
+    return await onboarding.pincode_lookup(pincode)
+
+
 @router.get("/geo/cells")
 async def geo_cells(lat: float | None = None, lng: float | None = None, radius_km: float = Query(2.0, ge=0.5, le=15),
-                    cells: str | None = None, user: CurrentUser = Depends(current_user),
+                    cells: str | None = None, pincodes: str | None = None, user: CurrentUser = Depends(current_user),
                     session: AsyncSession = Depends(get_session)):
     if cells:
         cs = onboarding.normalize_cells(cells.split(","))
+    elif pincodes:
+        cs = (await onboarding.cells_for_pincodes(pincodes.split(",")))[0]
     elif lat is not None and lng is not None:
         cs = onboarding.cells_within(lat, lng, radius_km)
     else:
-        raise HTTPException(422, "Send lat & lng (+ radius_km), or cells=a,b,c")
+        raise HTTPException(422, "Send lat & lng (+ radius_km), cells=a,b,c or pincodes=400059,400072")
     counts = await onboarding.merchants_per_cell(session, cs)
     return [onboarding.cell_dict(c, counts.get(c, 0)) for c in cs]
 
@@ -114,7 +124,7 @@ async def onboard_merchant(body: MerchantOnboarding, user: CurrentUser = Depends
     is_new = current is None or current.is_simulated
     m = await onboarding.upsert_merchant(session, current, shop_name=body.shop_name, owner_name=body.owner_name,
                                          category=body.category, lang=body.lang, lat=body.lat, lng=body.lng,
-                                         area_name=body.area_name)
+                                         area_name=body.area_name, pincode=body.pincode)
     await onboarding.save_contact(session, m, body.phone, body.consent, m.lang)
     if is_new:  # a real first message on the soundbox card
         hi = (f"{nudges.first_name(m)} जी, Mohalla में स्वागत है! जब आपके इलाके का कोई distributor pool शुरू करेगा, "
@@ -141,10 +151,10 @@ async def onboard_distributor(body: DistributorOnboarding, user: CurrentUser = D
     if current is not None and current.is_simulated:
         current = None  # a demo-linked profile registers its own real company
     cover = await onboarding.coverage_from(body.coverage_h3, body.center.model_dump() if body.center else None,
-                                           body.radius_km)
+                                           body.radius_km, body.pincodes)
     d = await onboarding.upsert_distributor(session, current, company_name=body.company_name, phone=body.phone,
                                             coverage=cover, categories=body.categories,
-                                            wallet_address=body.wallet_address, create=True)
+                                            wallet_address=body.wallet_address, create=True, pincodes=body.pincodes)
     p.role, p.distributor_id, p.merchant_id = "distributor", d.id, None
     if not p.display_name:
         p.display_name = d.name
@@ -172,10 +182,10 @@ async def d_profile_patch(body: DistributorOnboarding, user: CurrentUser = Depen
     if d.is_simulated and live.live():
         raise HTTPException(409, "The sandbox distributor can't be edited in live mode")
     cover = await onboarding.coverage_from(body.coverage_h3, body.center.model_dump() if body.center else None,
-                                           body.radius_km)
+                                           body.radius_km, body.pincodes)
     d = await onboarding.upsert_distributor(session, d if not d.is_simulated else None, company_name=body.company_name,
                                             phone=body.phone, coverage=cover, categories=body.categories,
-                                            wallet_address=body.wallet_address, create=False)
+                                            wallet_address=body.wallet_address, create=False, pincodes=body.pincodes)
     await session.commit()
     cache.invalidate_static()
     return await _profile(session, d)

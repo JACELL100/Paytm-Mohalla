@@ -106,6 +106,7 @@ async def propose_commit(session: AsyncSession, m: Merchant, pool: Pool | str | 
                 raise GuardrailError(f"Wallet has {fmt_inr(m.wallet_balance_paise)}, order needs {fmt_inr(amount)}, "
                                      f"and Pool Credit isn't available: {offer['reason_en']}")
 
+    sku = (await cache.static(session)).skus[pool.sku_id]
     payload = {"pool_id": str(pool.id), "cases": cases, "amount_paise": amount, "use_credit": use_credit,
                "credit": credit.public(offer), "savings_paise": savings,
                "_decision": offer.get("_decision") if offer else None}
@@ -116,7 +117,6 @@ async def propose_commit(session: AsyncSession, m: Merchant, pool: Pool | str | 
                 return a, notes
             a.status = "cancelled"  # superseded by the new proposal
 
-    sku = (await cache.static(session)).skus[pool.sku_id]
     summary_hi = f"{cases} केस {sku.name_hi}, कुल {fmt_inr(amount)} ({fmt_inr(savings)} की बचत)।"
     summary_en = f"{cases} cases of {sku.name}, total {fmt_inr(amount)} (you save {fmt_inr(savings)})."
     if use_credit and offer:

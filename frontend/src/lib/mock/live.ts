@@ -269,6 +269,17 @@ export function routeLivePublic(c: LiveCtx): any {
   return LIVE_NOT_MINE;
 }
 
+/** Mock pincode lookup: any valid PIN lands on one of the Mumbai mock localities (stable per PIN). */
+function mockPincode(h: any, pin: string) {
+  if (!/^[1-9][0-9]{5}$/.test(pin)) throw h.error(422, `'${pin.slice(0, 10)}' is not a 6-digit Indian pincode`);
+  const n = [...pin].reduce((a, ch) => a * 31 + Number(ch), 7);
+  const loc = LOCALITIES[Math.abs(n) % LOCALITIES.length];
+  return {
+    pincode: pin, lat: loc.lat, lng: loc.lng, radius_km: 2.5, area_name: `${loc.name}, Mumbai`, localities: [loc.name],
+    district: "Mumbai", state: "Maharashtra", h3_r7: cellOf(loc.lat, loc.lng), source: "mock",
+  };
+}
+
 /* ------------------------------------------------------------------ authenticated */
 
 export function routeLive(c: LiveCtx, me: any): any {
@@ -289,11 +300,22 @@ export function routeLive(c: LiveCtx, me: any): any {
     const near = [...LOCALITIES].sort((x, y) => distKm(x, { lat, lng }) - distKm(y, { lat, lng }))[0];
     const far = distKm(near, { lat, lng }) > 6;
     const cell = cellOf(lat, lng);
-    return { lat, lng, h3_r7: cell, h3_r8: cell.replace("mock7", "mock8"), area_name: far ? null : near.name, source: far ? "none" : "osm" };
+    const postcode = far ? null : `4000${String(50 + LOCALITIES.indexOf(near)).padStart(2, "0")}`;
+    return { lat, lng, h3_r7: cell, h3_r8: cell.replace("mock7", "mock8"), area_name: far ? null : near.name, postcode, source: far ? "none" : "osm" };
   }
+  if (c.method === "GET" && c.path.startsWith("/geo/pincode/")) return mockPincode(h, decodeURIComponent(c.path.slice("/geo/pincode/".length)));
   if (M("GET", "/geo/cells")) {
     const ids = query.get("cells");
     if (ids) return ids.split(",").filter(Boolean).map((id) => cellView(s, id)).filter(Boolean);
+    const pins = query.get("pincodes");
+    if (pins) {
+      const seen = new Map<string, any>();
+      for (const p of pins.split(",").filter(Boolean)) {
+        const info = mockPincode(h, p);
+        for (const cell of cellsAround(s, info.lat, info.lng, info.radius_km)) seen.set(cell.h3, cell);
+      }
+      return [...seen.values()];
+    }
     const r = Math.min(15, Math.max(0.5, Number(query.get("radius_km") ?? 3)));
     return cellsAround(s, Number(query.get("lat")), Number(query.get("lng")), r);
   }
@@ -312,7 +334,7 @@ export function routeLive(c: LiveCtx, me: any): any {
     const cell = cellOf(b.lat, b.lng);
     Object.assign(m, {
       name: b.shop_name, owner_name: b.owner_name, category: b.category, lat: b.lat, lng: b.lng, lang: b.lang ?? "hi",
-      h3_r8: cell.replace("mock7", "mock8"), h3_r7: cell, area_name: b.area_name || "Your area",
+      h3_r8: cell.replace("mock7", "mock8"), h3_r7: cell, area_name: b.area_name || "Your area", pincode: b.pincode ?? null,
     });
     s.wallet[m.id] ??= 0;
     Object.assign(me, { role: "merchant", merchant_id: m.id, distributor_id: null, display_name: b.owner_name, lang: b.lang ?? "hi" });
@@ -345,6 +367,7 @@ export function routeLive(c: LiveCtx, me: any): any {
       ...(b.phone !== undefined ? { phone: b.phone || null } : {}),
       ...(cover ? { coverage_h3: cover } : {}),
       ...(b.categories ? { categories: b.categories } : {}),
+      ...(b.pincodes ? { pincodes: b.pincodes } : {}),
       ...(b.wallet_address ? { wallet_address: b.wallet_address } : {}),
     });
     if (!isPatch) Object.assign(me, { role: "distributor", distributor_id: d.id, merchant_id: null, display_name: d.name, lang: "en" });
@@ -353,7 +376,7 @@ export function routeLive(c: LiveCtx, me: any): any {
   if (M("GET", "/d/profile")) {
     need("distributor");
     const d = s.distributors.find((x: any) => x.id === me.distributor_id);
-    const full = { phone: null, coverage_h3: [], categories: [], is_simulated: !L(s).distributors.includes(d.id), ...d };
+    const full = { phone: null, coverage_h3: [], categories: [], pincodes: [], is_simulated: !L(s).distributors.includes(d.id), ...d };
     return { distributor: full, coverage: full.coverage_h3.map((id: string) => cellView(s, id)).filter(Boolean) };
   }
 

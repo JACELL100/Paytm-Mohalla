@@ -1,6 +1,8 @@
 """Background loops (asyncio tasks inside the API process):
 - relayer:  every RELAYER_INTERVAL_SECONDS (0.5 s) - sends / simulates queued chain txs
 - closer:   every JOB_INTERVAL_SECONDS (10 s)     - fails open pools past their deadline
+- supply:   every 60 s - Supply Risk Engine: re-reads signals; every SUPPLY_RISK_REFRESH_MINUTES it fetches
+            news, commodity prices and weather again (services/supply_risk.py)
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ import logging
 from ..chain import relayer
 from ..core.config import settings
 from ..core.db import SessionLocal
-from ..services import pools, telegram
+from ..services import pools, supply_risk, telegram
 
 log = logging.getLogger("mohalla.jobs")
 
@@ -35,6 +37,8 @@ def start() -> list[asyncio.Task]:
             asyncio.create_task(_loop("relayer", settings.relayer_interval_seconds, relayer.tick)),
             asyncio.create_task(_loop("closer", settings.job_interval_seconds, pools.close_expired)),
         ])
+        if settings.supply_risk_enabled:
+            tasks.append(asyncio.create_task(_loop("supply", 60.0, supply_risk.tick)))
     if telegram.enabled() and settings.telegram_polling:
         tasks.append(asyncio.create_task(telegram.poll_loop()))
     return tasks

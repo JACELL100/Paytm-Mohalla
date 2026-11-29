@@ -50,21 +50,32 @@ export function ForecastCard({ f, onOpen, index, className }: { f: ForecastSumma
 function BandChart({ d }: { d: ForecastDetail }) {
   const W = 340;
   const H = 150;
-  const hist = d.history.slice(-21);
-  const fc = d.forecast.slice(0, 14);
+  // Either side can be empty: a live shop with no uploaded statement has a forecast (estimate) but no history.
+  const hist = (d.history ?? []).slice(-21);
+  const fc = (d.forecast ?? []).slice(0, 14);
+  if (!hist.length && !fc.length) {
+    return <div className="grid h-[168px] place-items-center rounded-2xl bg-surface-2 text-[13px] text-ink-3">No sales data yet</div>;
+  }
   const all = [...hist.map((h) => h.value_paise), ...fc.map((f) => f.p90_paise)];
-  const max = Math.max(...all) * 1.08;
+  const max = Math.max(1, ...all) * 1.08;
   const n = hist.length + fc.length;
-  const x = (i: number) => (i / (n - 1)) * W;
+  const x = (i: number) => (n > 1 ? (i / (n - 1)) * W : W / 2);
   const y = (v: number) => H - (v / max) * H;
-  const histPath = hist.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(h.value_paise).toFixed(1)}`).join(" ");
-  const o = hist.length - 1;
-  const p50 = [`M${x(o)},${y(hist[o].value_paise)}`, ...fc.map((f, i) => `L${x(o + 1 + i).toFixed(1)},${y(f.p50_paise).toFixed(1)}`)].join(" ");
-  const band =
-    fc.map((f, i) => `${i ? "L" : "M"}${x(o + 1 + i).toFixed(1)},${y(f.p90_paise).toFixed(1)}`).join(" ") +
-    " " +
-    [...fc].reverse().map((f, i) => `L${x(o + fc.length - i).toFixed(1)},${y(f.p10_paise).toFixed(1)}`).join(" ") +
-    " Z";
+  const pt = (i: number, v: number) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+  const histPath = hist.map((h, i) => `${i ? "L" : "M"}${pt(i, h.value_paise)}`).join(" ");
+  const o = hist.length - 1; // index of "today" (last history point); -1 when there is no history
+  const fx = (i: number) => hist.length + i; // x index of forecast point i
+  const p50 = [
+    ...(hist.length ? [`M${pt(o, hist[o].value_paise)}`] : []),
+    ...fc.map((f, i) => `${i || hist.length ? "L" : "M"}${pt(fx(i), f.p50_paise)}`),
+  ].join(" ");
+  const band = fc.length
+    ? fc.map((f, i) => `${i ? "L" : "M"}${pt(fx(i), f.p90_paise)}`).join(" ") +
+      " " +
+      [...fc].reverse().map((f, i) => `L${pt(fx(fc.length - 1 - i), f.p10_paise)}`).join(" ") +
+      " Z"
+    : "";
+  const todayX = x(Math.max(o, 0));
   return (
     <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full" role="img" aria-label="Sales history and forecast">
       <defs>
@@ -76,13 +87,13 @@ function BandChart({ d }: { d: ForecastDetail }) {
       {[0.25, 0.5, 0.75].map((g) => (
         <line key={g} x1={0} x2={W} y1={H * g} y2={H * g} stroke="var(--line)" />
       ))}
-      <line x1={x(o)} x2={x(o)} y1={0} y2={H} stroke="var(--line-strong)" strokeDasharray="3 3" />
-      <motion.path d={band} fill="url(#fc-band)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.6 }} />
-      <motion.path d={histPath} fill="none" stroke="var(--ink-3)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, ease: "easeOut" }} />
-      <motion.path d={p50} fill="none" stroke="#0A84D6" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.7, duration: 0.8, ease: "easeOut" }} />
-      <text x={2} y={H + 14} fontSize="10" fill="var(--ink-3)">{fmtDay(hist[0].day)}</text>
-      <text x={x(o)} y={H + 14} fontSize="10" fill="var(--ink-2)" textAnchor="middle">Today</text>
-      <text x={W - 2} y={H + 14} fontSize="10" fill="var(--ink-3)" textAnchor="end">{fmtDay(fc[fc.length - 1].day)}</text>
+      <line x1={todayX} x2={todayX} y1={0} y2={H} stroke="var(--line-strong)" strokeDasharray="3 3" />
+      {band && <motion.path d={band} fill="url(#fc-band)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.6 }} />}
+      {histPath && <motion.path d={histPath} fill="none" stroke="var(--ink-3)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, ease: "easeOut" }} />}
+      {p50 && <motion.path d={p50} fill="none" stroke="#0A84D6" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.7, duration: 0.8, ease: "easeOut" }} />}
+      {hist.length > 0 && <text x={2} y={H + 14} fontSize="10" fill="var(--ink-3)">{fmtDay(hist[0].day)}</text>}
+      <text x={todayX} y={H + 14} fontSize="10" fill="var(--ink-2)" textAnchor={hist.length ? "middle" : "start"}>Today</text>
+      {fc.length > 0 && <text x={W - 2} y={H + 14} fontSize="10" fill="var(--ink-3)" textAnchor="end">{fmtDay(fc[fc.length - 1].day)}</text>}
     </svg>
   );
 }
@@ -91,7 +102,7 @@ export function ForecastSheet({ category, onClose }: { category: string | null; 
   const { lang, t } = useLang();
   const q = useQuery<ForecastDetail>(category ? `forecast:${category}` : null, () => api.forecast(category!), { staleMs: 60000 });
   const d = q.data && q.data.category === category ? q.data : null;
-  const peak = useMemo(() => (d ? Math.max(...d.forecast.slice(0, 7).map((f) => f.p50_paise)) : 0), [d]);
+  const peak = useMemo(() => (d ? Math.max(0, ...(d.forecast ?? []).slice(0, 7).map((f) => f.p50_paise)) : 0), [d]);
   return (
     <Sheet open={!!category} onClose={onClose} title={d ? (lang === "hi" ? d.label_hi : d.label_en) : " "}>
       {!d ? (

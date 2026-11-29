@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronUp, Clock, Cpu, PackageCheck, PhoneOutgoing, RotateCcw, Users, Wand2, X } from "lucide-react";
+import { ChevronUp, Clock, Cpu, PackageCheck, PhoneOutgoing, Radar, RefreshCw, RotateCcw, Users, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/Toaster";
@@ -43,6 +43,13 @@ function PoolSelect({ pools, value, onChange, label }: { pools: Pool[]; value: s
     </select>
   );
 }
+
+/** Keys match backend services/supply_risk.py SCENARIOS. */
+const SUPPLY_SCENARIOS = [
+  { key: "black_sea_war", label: "Black Sea war", emoji: "🛢️" },
+  { key: "truckers_strike", label: "Truckers' strike", emoji: "🚚" },
+  { key: "sugar_crunch", label: "Sugar crunch", emoji: "🥤" },
+];
 
 export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefined; onCallsStarted?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -115,6 +122,36 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
             ? { title: `${r.created.length} new ${r.created.length === 1 ? "pool" : "pools"} formed`, body: r.created.map((p) => `${p.sku.emoji} ${p.sku.name}`).join(", ") }
             : { title: "Pool engine ran", body: "No new clusters right now" },
         ),
+      ),
+    [run],
+  );
+
+  const supply = useCallback(
+    (key: string, label: string) =>
+      run(`supply:${key}`, () =>
+        runDirector("Supply scenario", () => api.supplyScenario(key), (r) => {
+          const hit = r.products.filter((p) => p.risk.level !== "low");
+          return {
+            title: `${label} (simulated)`,
+            body: hit.length ? `${hit.length} products flagged: ${hit.slice(0, 4).map((p) => `${p.sku.emoji} ${p.sku.name}`).join(", ")}` : "No product flagged",
+          };
+        }),
+      ),
+    [run],
+  );
+
+  const supplyClear = useCallback(
+    () => run("supply:clear", () => runDirector("Clear scenarios", () => api.supplyClear(), "Supply scenarios cleared — real signals only")),
+    [run],
+  );
+
+  const supplyRefresh = useCallback(
+    () =>
+      run("supply:refresh", () =>
+        runDirector("Supply refresh", () => api.supplyRefresh(), (r) => ({
+          title: "Supply feeds refreshed",
+          body: Object.entries(r.status.sources).map(([k, v]) => `${k} ${v}`).join(" · ") + ` · ${r.products.filter((p) => p.risk.level !== "low").length} products at risk`,
+        })),
       ),
     [run],
   );
@@ -269,6 +306,31 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
               <Button className="mt-3 w-full" variant="primary" loading={busy.issue} disabled={!fundPick} onClick={() => void issueCall()}>
                 <PhoneOutgoing className="size-4" /> Report issue on this pool <Kbd>I</Kbd>
               </Button>
+            </div>
+
+            {/* Supply shocks */}
+            <div className="mt-3 rounded-2xl bg-surface-2/70 p-4">
+              <p className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                <Radar className="size-4 text-ink-3" /> Supply shock
+              </p>
+              <p className="mt-1 text-[12px] text-ink-3">
+                The Supply Risk Engine watches real news, commodity prices and weather. Inject a labelled, simulated event to see the live alert on the distributor’s Supply watch (/d/supply).
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {SUPPLY_SCENARIOS.map((s) => (
+                  <Button key={s.key} size="sm" variant="outline" loading={busy[`supply:${s.key}`]} onClick={() => void supply(s.key, s.label)}>
+                    {s.emoji} {s.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" variant="ghost" loading={busy["supply:clear"]} onClick={() => void supplyClear()}>
+                  <X className="size-3.5" /> Clear scenarios
+                </Button>
+                <Button size="sm" variant="ghost" loading={busy["supply:refresh"]} onClick={() => void supplyRefresh()}>
+                  <RefreshCw className="size-3.5" /> Refresh real feeds
+                </Button>
+              </div>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

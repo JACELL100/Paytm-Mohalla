@@ -11,10 +11,12 @@ import {
   Loader2,
   MapPin,
   Phone,
+  Plus,
   ShieldCheck,
   Store,
   Truck,
   Wallet,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
@@ -29,7 +31,7 @@ import { Skeleton } from "@/components/ui/primitives";
 import { Toaster, toast } from "@/components/ui/Toaster";
 import { MapPicker } from "./MapPicker";
 import type { Lang, MeResponse, Role } from "@/lib/types";
-import type { Cell, OnboardingOptions, ShopCategoryId } from "@/lib/live-types";
+import type { Cell, GeoPincode, OnboardingOptions, ShopCategoryId } from "@/lib/live-types";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const slide = {
@@ -41,6 +43,10 @@ const WALLET_RE = /^0x[0-9a-fA-F]{40}$/;
 const FALLBACK_CENTER = { lat: 19.1136, lng: 72.8797 };
 
 type Pt = { lat: number; lng: number };
+
+const PIN_RE = /^[1-9][0-9]{5}$/;
+/** Every 6-digit PIN in a typed or pasted string ("400059, 400072" → both). */
+const pinsIn = (text: string) => [...new Set((text.match(/\d{6}/g) ?? []).filter((p) => PIN_RE.test(p)))];
 
 function useGeolocate(onFound: (p: Pt) => void) {
   const [busy, setBusy] = useState(false);
@@ -263,6 +269,17 @@ function MerchantFlow({
   const [pin, setPin] = useState<Pt | null>(null);
   const [area, setArea] = useState("");
   const [geo, setGeo] = useState<{ busy: boolean; source: "osm" | "none" | null; cell: string | null }>({ busy: false, source: null, cell: null });
+  const [pincode, setPincode] = useState("");
+  const [pinRes, setPinRes] = useState<{ code: string; info?: GeoPincode; error?: string } | null>(null);
+  const pinValid = PIN_RE.test(pincode);
+  const pinDone = pinRes?.code === pincode ? pinRes : null;
+  const pinInfo = pinDone?.info ?? null;
+  const pinLookup = {
+    busy: pinValid && !pinDone,
+    error: pincode.length === 6 && !pinValid ? "That isn't a valid pincode" : (pinDone?.error ?? null),
+  };
+  const autoArea = useRef(""); // the last area name we filled in (replaced on the next lookup unless edited)
+  const pinFromMap = useRef(false); // pincode came from the map spot: don't move the pin back to the PIN centre
   const [phone, setPhone] = useState("");
   const [callOk, setCallOk] = useState(true);
   const [dataOk, setDataOk] = useState(false);
@@ -277,26 +294,62 @@ function MerchantFlow({
       .reverse(p.lat, p.lng)
       .then((r) => {
         if (my !== seq.current) return;
-        if (r.area_name) setArea(r.area_name);
+        if (r.area_name) {
+          setArea((a) => (a.trim() === "" || a === autoArea.current ? r.area_name! : a));
+          autoArea.current = r.area_name;
+        }
+        if (r.postcode) {
+          // fill the pincode from the spot only when the shopkeeper hasn't typed one
+          setPincode((cur) => {
+            if (cur) return cur;
+            pinFromMap.current = true;
+            return r.postcode!;
+          });
+        }
         setGeo({ busy: false, source: r.source, cell: r.h3_r8 });
       })
       .catch(() => my === seq.current && setGeo({ busy: false, source: "none", cell: null }));
   }, []);
   const { locate, busy: locating } = useGeolocate(drop);
 
-  // Opening the map step: try the device location once, so the pin starts on the shop. The owner can then drag it,
-  // tap elsewhere on the map, or press "मेरी लोकेशन" again. If permission is refused they just tap the map.
+  // Opening the map step: try the device location once if no pincode/pin was set yet.
   const autoTried = useRef(false);
   useEffect(() => {
-    if (step === 2 && !pin && !autoTried.current) {
+    if (step === 2 && !pin && !PIN_RE.test(pincode) && !autoTried.current) {
       autoTried.current = true;
       locate(true);
     }
-  }, [step, pin, locate]);
+  }, [step, pin, pincode, locate]);
+
+  // a complete pincode → look it up, put the pin at its centre and suggest the area name
+  useEffect(() => {
+    if (!PIN_RE.test(pincode)) return;
+    let alive = true;
+    liveApi
+      .pincode(pincode)
+      .then((info) => {
+        if (!alive) return;
+        setPinRes({ code: pincode, info });
+        if (!pinFromMap.current) {
+          seq.current++; // drop any reverse lookup still in flight
+          setPin({ lat: info.lat, lng: info.lng });
+          setGeo({ busy: false, source: null, cell: null });
+        }
+        pinFromMap.current = false;
+        if (info.area_name) {
+          setArea((a) => (a.trim() === "" || a === autoArea.current ? info.area_name! : a));
+          autoArea.current = info.area_name;
+        }
+      })
+      .catch((e) => alive && setPinRes({ code: pincode, error: errorMessage(e) }));
+    return () => {
+      alive = false;
+    };
+  }, [pincode]);
 
   const phoneOk = phone.trim() === "" || isValidIndianMobile(phone);
   const can1 = shop.trim().length >= 2 && ownerName.trim().length >= 2 && !!cat;
-  const can2 = !!pin;
+  const can2 = !!pin && PIN_RE.test(pincode);
   const can3 = phoneOk && dataOk;
 
   const submit = () =>
@@ -308,6 +361,7 @@ function MerchantFlow({
       lat: pin!.lat,
       lng: pin!.lng,
       area_name: area.trim() || undefined,
+      pincode,
       ...(phone.trim() ? { phone: toE164(phone), consent: callOk } : {}),
     });
 
@@ -351,12 +405,39 @@ function MerchantFlow({
 
       {step === 2 && (
         <motion.div key="m2" {...slide}>
-          <StepTitle hi="दुकान कहाँ है?" en="Where is your shop?" sub="Pools are formed between shops in the same neighbourhood. We start from your current location; drag the pin or tap the map to put it exactly on your shop." />
-          <div className="relative mt-6 h-[360px] overflow-hidden rounded-[24px] hairline shadow-[var(--shadow-soft)] sm:h-[420px]">
-            <MapPicker center={pin ?? options.default_center ?? FALLBACK_CENTER} pin={pin} onPick={drop} zoom={16} />
+          <StepTitle hi="दुकान कहाँ है?" en="Where is your shop?" sub="Enter your shop's pincode — we find your area and put a pin there. Then drag the pin or tap the map on your shop to place it exactly. Pools are formed between shops in the same neighbourhood." />
+          <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,240px)_1fr] sm:items-start">
+            <PincodeField value={pincode} onChange={(v) => { pinFromMap.current = false; setPincode(v); }} busy={pinLookup.busy} ok={!!pinInfo} error={pinLookup.error} autoFocus />
+            <div className="min-h-12 sm:pt-7">
+              {pinInfo ? (
+                <div>
+                  <p className="flex items-center gap-1.5 text-[14px] font-medium text-ink">
+                    <MapPin className="size-4 text-brand-ink" /> {[pinInfo.district, pinInfo.state].filter(Boolean).join(", ") || pinInfo.area_name}
+                  </p>
+                  {pinInfo.localities.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Pick your locality">
+                      {pinInfo.localities.slice(0, 8).map((l) => {
+                        const v = [l, pinInfo.district].filter(Boolean).join(", ").slice(0, 80);
+                        const on = area === v;
+                        return (
+                          <button key={l} type="button" onClick={() => { setArea(v); autoArea.current = v; }} aria-pressed={on} className={cn("h-8 rounded-full px-3 text-[12.5px] font-medium transition", on ? "bg-navy text-white dark:bg-brand dark:text-[#00142e]" : "bg-surface text-ink-2 hairline hover:bg-surface-2")}>
+                            {l}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[13px] text-ink-3">{pinLookup.busy ? "Finding your area…" : "Don't know it? Tap “मेरी लोकेशन” and we'll fill it in."}</p>
+              )}
+            </div>
+          </div>
+          <div className="relative mt-5 h-[340px] overflow-hidden rounded-[24px] hairline shadow-[var(--shadow-soft)] sm:h-[400px]">
+            <MapPicker center={pin ?? options.default_center ?? FALLBACK_CENTER} pin={pin} onPick={drop} zoom={pinInfo && !geo.cell ? 15 : 16} />
             <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex justify-between gap-2">
               <span className="glass pointer-events-auto rounded-full px-3 py-1.5 text-[12.5px] font-medium text-ink-2 hairline">
-                {pin ? "Drag the pin or tap the map to adjust" : locating ? "Finding your location…" : "Tap the map on your shop"}
+                {!pin ? (locating ? "Finding your location…" : "Enter your pincode or tap the map on your shop") : geo.cell ? "Pin on your shop · drag or tap to move it" : "Pin at the pincode centre · drag or tap your shop to place it exactly"}
               </span>
               <Button size="sm" variant="primary" className="pointer-events-auto" onClick={() => locate()} loading={locating}>
                 {!locating && <Crosshair className="size-3.5" />} मेरी लोकेशन
@@ -368,7 +449,7 @@ function MerchantFlow({
               label="इलाका · Area name"
               value={area}
               onChange={setArea}
-              placeholder={pin ? (geo.busy ? "Looking up the area…" : "e.g. Marol, Andheri East") : "Drop a pin first"}
+              placeholder={pin ? (geo.busy ? "Looking up the area…" : "e.g. Marol, Andheri East") : "Enter your pincode first"}
               icon={geo.busy ? Loader2 : MapPin}
               spin={geo.busy}
             />
@@ -378,10 +459,10 @@ function MerchantFlow({
               </p>
             )}
           </div>
-          {pin && geo.source === "none" && !geo.busy && (
+          {pin && geo.source === "none" && !geo.busy && !area && (
             <p className="mt-2 text-[12.5px] text-ink-3">Couldn&apos;t look up the area name — type it in (optional).</p>
           )}
-          {pin && geo.source === "osm" && <p className="mt-2 text-[12px] text-ink-3">Area from © OpenStreetMap contributors. Edit it if it&apos;s not right.</p>}
+          {(pinInfo || geo.source === "osm") && <p className="mt-2 text-[12px] text-ink-3">Places from © OpenStreetMap contributors{pinInfo?.localities.length ? " and India Post" : ""}. Edit the area if it&apos;s not right.</p>}
           <Footer>
             <BackButton onClick={() => setStep(1)}>Back</BackButton>
             <Button size="lg" onClick={() => setStep(3)} disabled={!can2} className="min-w-40">
@@ -466,38 +547,76 @@ function DistributorFlow({
   const [phone, setPhone] = useState("");
   const [cats, setCats] = useState<Set<string>>(new Set());
   const [wallet, setWallet] = useState("");
-  const [pin, setPin] = useState<Pt | null>(null);
-  const [radius, setRadius] = useState(3);
-  const [cells, setCells] = useState<Cell[]>([]);
+  const [pins, setPins] = useState<PinEntry[]>([]);
+  const [draft, setDraft] = useState("");
+  const [focus, setFocus] = useState<Pt | null>(null);
+  const [cov, setCov] = useState<{ key: string; cells: Cell[] }>({ key: "", cells: [] });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [loadingCells, setLoadingCells] = useState(false);
-  const { locate, busy: locating } = useGeolocate(setPin);
   const center = options.default_center ?? FALLBACK_CENTER;
+  const ready = useMemo(() => pins.filter((p) => p.info).map((p) => p.code), [pins]);
+  const readyKey = ready.join(",");
+  const cells = useMemo(() => (readyKey && cov.key === readyKey ? cov.cells : []), [cov, readyKey]);
+  const loadingCells = !!readyKey && cov.key !== readyKey;
+  const chosen = useMemo(() => cells.filter((c) => selected.has(c.h3)), [cells, selected]);
 
-  // cells within the radius of the pin (debounced); everything selected by default
-  useEffect(() => {
-    if (step !== 2) return;
-    const p = pin ?? center;
-    let alive = true;
-    const id = setTimeout(() => {
-      setLoadingCells(true);
+  const addPins = useCallback((text: string) => {
+    const found = pinsIn(text);
+    if (!found.length) {
+      if (text.trim()) toast("Enter 6-digit pincodes", { body: "e.g. 400059 — add several with commas.", tone: "error" });
+      return;
+    }
+    setDraft("");
+    setPins((cur) => {
+      const have = new Set(cur.map((p) => p.code));
+      const fresh = found.filter((c) => !have.has(c)).slice(0, Math.max(0, 30 - cur.length));
+      fresh.forEach((code) =>
+        liveApi
+          .pincode(code)
+          .then((info) => {
+            setPins((ps) => ps.map((p) => (p.code === code ? { code, info } : p)));
+            setFocus({ lat: info.lat, lng: info.lng });
+          })
+          .catch((e) => setPins((ps) => ps.map((p) => (p.code === code ? { code, error: errorMessage(e) } : p)))),
+      );
+      return [...cur, ...fresh.map((code) => ({ code }))];
+    });
+  }, []);
+  const removePin = (code: string) => setPins((ps) => ps.filter((p) => p.code !== code));
+
+  // tap the map (or use my location) → add the pincode of that spot
+  const addSpot = useCallback(
+    (p: Pt) => {
       liveApi
-        .cellsAround(p.lat, p.lng, radius)
-        .then((cs) => {
-          if (!alive) return;
-          setCells(cs);
-          setSelected(new Set(cs.map((c) => c.h3)));
-        })
-        .catch((e) => alive && toast("Couldn't load map cells", { body: errorMessage(e), tone: "error" }))
-        .finally(() => alive && setLoadingCells(false));
-    }, 320);
+        .reverse(p.lat, p.lng)
+        .then((r) => (r.postcode ? addPins(r.postcode) : toast("No pincode found here", { body: "Type the pincode instead.", tone: "error" })))
+        .catch((e) => toast("Couldn't look up this spot", { body: errorMessage(e), tone: "error" }));
+    },
+    [addPins],
+  );
+  const { locate, busy: locating } = useGeolocate(addSpot);
+
+  // coverage = the map cells over every pincode (everything selected; tap a hexagon to drop it)
+  useEffect(() => {
+    if (step !== 2 || !readyKey) return;
+    let alive = true;
+    liveApi
+      .cellsForPincodes(readyKey.split(","))
+      .then((cs) => {
+        if (!alive) return;
+        setCov({ key: readyKey, cells: cs });
+        setSelected(new Set(cs.map((c) => c.h3)));
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setCov({ key: readyKey, cells: [] });
+        toast("Couldn't load your coverage", { body: errorMessage(e), tone: "error" });
+      });
     return () => {
       alive = false;
-      clearTimeout(id);
     };
-  }, [pin, radius, step]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [readyKey, step]);
 
-  const shops = useMemo(() => cells.filter((c) => selected.has(c.h3)).reduce((a, c) => a + c.merchants, 0), [cells, selected]);
+  const shops = useMemo(() => chosen.reduce((a, c) => a + c.merchants, 0), [chosen]);
   const phoneOk = phone.trim() === "" || isValidIndianMobile(phone);
   const walletOk = wallet.trim() === "" || WALLET_RE.test(wallet.trim());
   const can1 = name.trim().length >= 2 && phoneOk && walletOk;
@@ -576,37 +695,73 @@ function DistributorFlow({
       )}
       {step === 2 && (
         <motion.div key="d2" {...slide}>
-          <StepTitle hi="आप कहाँ डिलीवर करते हैं?" en="Where do you deliver?" sub="Drop a pin on your warehouse and set a radius. Tap a hexagon to add or remove it. Pools only invite shops inside your coverage." />
-          <div className="relative mt-6 h-[400px] overflow-hidden rounded-[24px] hairline shadow-[var(--shadow-soft)] sm:h-[460px]">
-            <MapPicker center={pin ?? center} pin={pin ?? center} onPick={setPin} cells={cells} selected={selected} onToggleCell={toggleCell} radiusKm={radius} zoom={13} />
+          <StepTitle hi="आप किन पिनकोड में डिलीवर करते हैं?" en="Which pincodes do you deliver to?" sub="Add every pincode you serve — we cover each one's area. Tap the map to add the pincode of that spot, or tap a hexagon to drop it. Pools only invite shops inside your coverage." />
+          <div className="mt-6">
+            <FieldLabel>Pincodes</FieldLabel>
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-2 hairline focus-within:shadow-[0_0_0_4px_var(--brand-soft)]">
+              <AnimatePresence initial={false}>
+                {pins.map((p) => (
+                  <motion.span
+                    key={p.code}
+                    layout
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    className={cn("inline-flex h-9 max-w-full items-center gap-2 rounded-full pl-3 pr-1.5 text-[13px]", p.error ? "bg-danger-soft text-danger" : "bg-surface-2 text-ink")}
+                    title={p.error ?? p.info?.area_name ?? undefined}
+                  >
+                    {!p.info && !p.error && <Loader2 className="size-3.5 animate-spin text-ink-3" />}
+                    <span className="font-semibold tabular">{p.code}</span>
+                    {p.info && <span className="truncate text-ink-2">{p.info.area_name ?? p.info.district}</span>}
+                    {p.error && <span className="truncate">not found</span>}
+                    <button type="button" onClick={() => removePin(p.code)} aria-label={`Remove ${p.code}`} className="grid size-6 place-items-center rounded-full text-ink-3 transition hover:bg-surface-3 hover:text-ink">
+                      <X className="size-3.5" />
+                    </button>
+                  </motion.span>
+                ))}
+              </AnimatePresence>
+              <input
+                value={draft}
+                inputMode="numeric"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (/[\s,;]/.test(v) || pinsIn(v).length > 1) addPins(v);
+                  else setDraft(v.replace(/\D/g, "").slice(0, 6));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addPins(draft);
+                  } else if (e.key === "Backspace" && !draft && pins.length) removePin(pins[pins.length - 1].code);
+                }}
+                onPaste={(e) => {
+                  const t = e.clipboardData.getData("text");
+                  if (pinsIn(t).length) {
+                    e.preventDefault();
+                    addPins(t);
+                  }
+                }}
+                placeholder={pins.length ? "Add another" : "e.g. 400059"}
+                className="h-9 min-w-[120px] flex-1 bg-transparent px-2 text-[15px] tracking-[0.04em] text-ink outline-none tabular placeholder:text-ink-3"
+                aria-label="Add a pincode"
+                autoFocus
+              />
+              <Button size="sm" variant="primary" onClick={() => addPins(draft)} disabled={!PIN_RE.test(draft)}>
+                <Plus className="size-3.5" /> Add
+              </Button>
+            </div>
+            <p className="mt-1.5 text-[12.5px] text-ink-3">Press Enter after each pincode, or paste a list like “400059, 400072, 400093”.</p>
+          </div>
+          <div className="relative mt-5 h-[380px] overflow-hidden rounded-[24px] hairline shadow-[var(--shadow-soft)] sm:h-[440px]">
+            <MapPicker center={focus ?? center} pin={focus} onPick={addSpot} cells={cells} selected={selected} onToggleCell={toggleCell} zoom={13} />
             <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex justify-between gap-2">
               <span className="glass pointer-events-auto inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[12.5px] font-medium text-ink-2 hairline">
                 {loadingCells && <Loader2 className="size-3.5 animate-spin" />}
-                {selected.size} {selected.size === 1 ? "cell" : "cells"} · {shops} Mohalla {shops === 1 ? "shop" : "shops"} today
+                {ready.length} {ready.length === 1 ? "pincode" : "pincodes"} · {chosen.length} {chosen.length === 1 ? "cell" : "cells"} · {shops} Mohalla {shops === 1 ? "shop" : "shops"} today
               </span>
               <Button size="sm" className="pointer-events-auto" onClick={() => locate()} loading={locating}>
                 {!locating && <Crosshair className="size-3.5" />} My location
               </Button>
-            </div>
-          </div>
-          <div className="mt-5 max-w-xl">
-            <div className="flex items-center justify-between">
-              <FieldLabel>Delivery radius</FieldLabel>
-              <span className="text-[15px] font-semibold text-ink tabular">{radius.toFixed(1)} km</span>
-            </div>
-            <input
-              type="range"
-              min={0.5}
-              max={15}
-              step={0.5}
-              value={radius}
-              onChange={(e) => setRadius(Number(e.target.value))}
-              className="mt-3 w-full accent-[var(--brand)]"
-              aria-label="Delivery radius in kilometres"
-            />
-            <div className="mt-1 flex justify-between text-[11.5px] text-ink-3">
-              <span>0.5 km</span>
-              <span>15 km</span>
             </div>
           </div>
           <Footer>
@@ -615,15 +770,14 @@ function DistributorFlow({
               size="lg"
               variant="brand"
               loading={saving}
-              disabled={selected.size === 0}
+              disabled={chosen.length === 0 || ready.length === 0 || loadingCells}
               className="min-w-44"
               onClick={() =>
                 onSubmit({
                   company_name: name.trim(),
                   ...(phone.trim() ? { phone: toE164(phone) } : {}),
-                  coverage_h3: [...selected],
-                  center: pin ?? center,
-                  radius_km: radius,
+                  coverage_h3: chosen.map((c) => c.h3),
+                  pincodes: ready,
                   categories: [...cats],
                   ...(wallet.trim() ? { wallet_address: wallet.trim() } : {}),
                 })
@@ -635,6 +789,51 @@ function DistributorFlow({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+type PinEntry = { code: string; info?: GeoPincode; error?: string };
+
+function PincodeField({
+  value,
+  onChange,
+  busy,
+  ok,
+  error,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  busy: boolean;
+  ok: boolean;
+  error: string | null;
+  autoFocus?: boolean;
+}) {
+  return (
+    <label className="block">
+      <span className="lang-hi mb-2 block text-[12.5px] font-semibold uppercase tracking-[0.06em] text-ink-3">पिनकोड · Pincode</span>
+      <span
+        className={cn(
+          "flex h-12 items-center gap-3 rounded-2xl bg-surface px-4 hairline transition focus-within:shadow-[0_0_0_4px_var(--brand-soft)]",
+          error && "shadow-[0_0_0_2px_var(--danger)]",
+        )}
+      >
+        <MapPin className="size-4 shrink-0 text-ink-3" aria-hidden />
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="postal-code"
+          placeholder="400059"
+          autoFocus={autoFocus}
+          className="h-full w-full bg-transparent text-[18px] tracking-[0.12em] text-ink outline-none tabular placeholder:text-ink-3 placeholder:tracking-[0.12em]"
+          aria-label="Pincode"
+          aria-invalid={!!error}
+        />
+        {busy ? <Loader2 className="size-4 shrink-0 animate-spin text-ink-3" /> : ok ? <Check className="size-4 shrink-0 text-ok" strokeWidth={3} /> : null}
+      </span>
+      {error && <span className="mt-1.5 block text-[12.5px] text-danger">{error}</span>}
+    </label>
   );
 }
 

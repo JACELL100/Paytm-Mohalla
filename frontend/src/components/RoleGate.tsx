@@ -3,10 +3,12 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
-import { clearDevToken, getToken, homeFor } from "@/lib/auth";
+import { clearDevToken, getToken, homeFor, signOut } from "@/lib/auth";
 import { setMockFlag } from "@/lib/config";
 import { clearQueries, useQuery } from "@/lib/query";
 import type { MeResponse, Role } from "@/lib/types";
+
+const ROLE_NAME: Record<Role, string> = { merchant: "a merchant", distributor: "a distributor", ops: "a Paytm ops" };
 
 const MeCtx = createContext<MeResponse | null>(null);
 export const useMe = () => useContext(MeCtx);
@@ -43,7 +45,6 @@ export function RoleGate({ role, children, fallback }: { role: Role; children: R
     if (me.data) {
       const r = me.data.profile.role;
       if (!r) router.replace("/onboarding");
-      else if (r !== role) router.replace(homeFor(r));
     }
   }, [me.data, me.error, role, router, pathname]);
 
@@ -71,6 +72,39 @@ export function RoleGate({ role, children, fallback }: { role: Role; children: R
       </div>
     );
   }
-  if (!me.data || me.data.profile.role !== role) return <>{fallback ?? null}</>;
+  const signedInAs = me.data?.profile.role;
+  if (me.data && signedInAs && signedInAs !== role) {
+    // Live mode has one Google session per browser, so a merchant opening /ops in a new tab lands here.
+    // Say so instead of silently bouncing back to their own app (which looks like the page crashed).
+    const name = me.data.profile.display_name;
+    return (
+      <div className="grid min-h-dvh place-items-center bg-bg p-8 text-center">
+        <div className="max-w-sm">
+          <p className="text-[17px] font-semibold text-ink">This page needs {ROLE_NAME[role]} account</p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">
+            You are signed in{name ? ` as ${name}` : ""}, which is {ROLE_NAME[signedInAs]} account. To keep this app
+            open and use both, open this page in a private (incognito) window or another browser profile and sign in
+            with {ROLE_NAME[role]} account there.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <button onClick={() => router.replace(homeFor(signedInAs))} className="h-10 rounded-full bg-navy px-5 text-sm font-medium text-white">
+              Open my app
+            </button>
+            <button
+              onClick={async () => {
+                await signOut(role);
+                router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+              }}
+              className="h-10 rounded-full bg-surface-2 px-5 text-sm font-medium text-ink hairline"
+            >
+              Switch account
+            </button>
+          </div>
+          <p className="mt-3 text-[12px] text-ink-3">Switching signs this browser out of the other tabs too.</p>
+        </div>
+      </div>
+    );
+  }
+  if (!me.data || signedInAs !== role) return <>{fallback ?? null}</>;
   return <MeCtx.Provider value={me.data}>{children}</MeCtx.Provider>;
 }
