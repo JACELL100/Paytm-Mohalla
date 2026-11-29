@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import settings
 from ..core.db import SessionLocal
-from ..models import Distributor, Merchant, Pool, TelegramSubscription
+from ..models import Distributor, FlashDeal, Merchant, Pool, TelegramSubscription
 from . import cache
 from .seed import DEMO_DISTRIBUTOR_ID, DEMO_MERCHANT_ID
 
@@ -102,10 +102,11 @@ def _quick_keyboard() -> dict:
         "inline_keyboard": [
             [
                 {"text": "📦 Active Pools", "callback_data": "cmd:pools"},
-                {"text": "ℹ️ My Status", "callback_data": "cmd:status"},
+                {"text": "🎟️ Flash Deals", "callback_data": "cmd:deals"},
             ],
             [
-                {"text": "🌐 Switch Hindi / English", "callback_data": "cmd:lang"},
+                {"text": "ℹ️ My Status", "callback_data": "cmd:status"},
+                {"text": "🌐 Hindi / English", "callback_data": "cmd:lang"},
             ],
         ]
     }
@@ -268,6 +269,36 @@ async def handle_update(session: AsyncSession, update: dict) -> None:
         if data == "cmd:pools":
             await answer_callback(cb_id)
             await send_message(chat_id, await _format_pools_text(session, sub.lang), reply_markup=_quick_keyboard())
+        elif data == "cmd:deals":
+            await answer_callback(cb_id)
+            await send_message(chat_id, await _format_deals_text(session, sub.lang), reply_markup=_quick_keyboard())
+        elif data.startswith("claim:"):
+            deal_id_str = data.split(":", 1)[1]
+            try:
+                deal = await session.get(FlashDeal, uuid.UUID(deal_id_str))
+            except ValueError:
+                deal = None
+            if not deal:
+                await answer_callback(cb_id, "Deal expired")
+                return
+            deal.claims_count += 1
+            await session.commit()
+            m = await session.get(Merchant, deal.merchant_id)
+            shop = m.name if m else "Mohalla Kirana"
+            area = m.area_name if m else "Marol"
+            await answer_callback(cb_id, f"Coupon {deal.coupon_code} claimed!")
+            msg_txt = (
+                f"🎟️ <b>कूपन तैयार है!</b>\n"
+                f"दुकान: <b>{shop}</b> ({area})\n"
+                f"ऑफ़र: <b>{deal.title_hi}</b> ({_rupees(deal.deal_price_paise)} में)\n"
+                f"कोड दिखाएँ: <code>{deal.coupon_code}</code>"
+                if sub.lang == "hi"
+                else f"🎟️ <b>Coupon Claimed!</b>\n"
+                f"Store: <b>{shop}</b> ({area})\n"
+                f"Offer: <b>{deal.title_en}</b> (Now {_rupees(deal.deal_price_paise)})\n"
+                f"Show code at counter: <code>{deal.coupon_code}</code>"
+            )
+            await send_message(chat_id, msg_txt, reply_markup=_quick_keyboard())
         elif data == "cmd:status":
             await answer_callback(cb_id)
             await send_message(chat_id, await _format_status_text(session, sub), reply_markup=_quick_keyboard())
@@ -333,6 +364,8 @@ async def handle_update(session: AsyncSession, update: dict) -> None:
     cmd = text.split()[0].lower() if text else ""
     if cmd == "/pools":
         await send_message(chat_id, await _format_pools_text(session, sub.lang), reply_markup=_quick_keyboard())
+    elif cmd == "/deals":
+        await send_message(chat_id, await _format_deals_text(session, sub.lang), reply_markup=_quick_keyboard())
     elif cmd == "/status":
         await send_message(chat_id, await _format_status_text(session, sub), reply_markup=_quick_keyboard())
     elif cmd == "/lang":
@@ -353,12 +386,83 @@ async def handle_update(session: AsyncSession, update: dict) -> None:
                 "<b>Paytm Mohalla Bot Commands</b>\n"
                 "/start — Connect or switch role\n"
                 "/pools — View active neighbourhood pools\n"
+                "/deals — Claim street kirana flash deals\n"
                 "/status — Check your linked shop & alert settings\n"
                 "/lang — Toggle Hindi / English\n"
                 "/stop — Pause alerts"
             ),
             reply_markup=_quick_keyboard(),
         )
+
+
+async def _format_deals_text(session: AsyncSession, lang: str) -> str:
+    now = _now()
+    deals = (
+        await session.execute(
+            select(FlashDeal).where(FlashDeal.expires_at > now).order_by(FlashDeal.created_at.desc()).limit(5)
+        )
+    ).scalars().all()
+    if not deals:
+        return (
+            "अभी कोई स्ट्रीट फ़्लैश डील सक्रिय नहीं है।" if lang == "hi" else "No active street flash deals right now."
+        )
+    lines = [
+        "<b>🎟️ मोहल्ला स्ट्रीट फ़्लैश डील्स (Quick-Commerce से सस्ता)</b>"
+        if lang == "hi"
+        else "<b>🎟️ Mohalla Street Flash Deals (Cheaper than Quick Commerce)</b>",
+        "",
+    ]
+    for d in deals:
+        title = d.title_hi if lang == "hi" else d.title_en
+        lines.append(
+            f"• <b>{title}</b>\n"
+            f"  <s>{_rupees(d.original_price_paise)}</s> → <b>{_rupees(d.deal_price_paise)}</b> · Code: <code>{d.coupon_code}</code>"
+        )
+    return "\n".join(lines)
+
+
+async def notify_flash_deal(
+    session: AsyncSession,
+    deal: FlashDeal,
+    merchant: Merchant,
+    sku: object | None = None,
+) -> int:
+    if not enabled():
+        return 0
+    try:
+        emoji = getattr(sku, "emoji", "🛒") if sku else "🛒"
+        hi = (
+            f"🔥 <b>मोहल्ला स्ट्रीट फ़्लैश डील · {merchant.area_name}</b>\n"
+            f"{emoji} <b>{deal.title_hi}</b>\n"
+            f"दुकान: <b>{merchant.name}</b>\n"
+            f"कीमत: <s>{_rupees(deal.original_price_paise)}</s> → <b>{_rupees(deal.deal_price_paise)}</b>\n"
+            f"थोक पूल की बचत अब सीधे आपके पड़ोस की दुकान पर!"
+        )
+        en = (
+            f"🔥 <b>Mohalla Street Flash Deal · {merchant.area_name}</b>\n"
+            f"{emoji} <b>{deal.title_en}</b>\n"
+            f"Store: <b>{merchant.name}</b>\n"
+            f"Price: <s>{_rupees(deal.original_price_paise)}</s> → <b>{_rupees(deal.deal_price_paise)}</b>\n"
+            f"Bulk pool savings passed directly to neighbours — beat dark-store prices!"
+        )
+        # Broadcast to customers, ops, and active demo subscribers so live tests show immediately
+        subs = (
+            await session.execute(select(TelegramSubscription).where(TelegramSubscription.is_active.is_(True)))
+        ).scalars().all()
+        markup = {
+            "inline_keyboard": [
+                [{"text": f"🎟️ Claim {deal.coupon_code}", "callback_data": f"claim:{deal.id}"}]
+            ]
+        }
+        sent = 0
+        for s in subs:
+            txt = hi if s.lang == "hi" else en
+            if await send_message(s.chat_id, txt, reply_markup=markup):
+                sent += 1
+        return sent
+    except Exception as e:  # noqa: BLE001
+        log.warning("notify_flash_deal error: %s", e)
+        return 0
 
 
 # ------------------------------------------------------------------ notifications

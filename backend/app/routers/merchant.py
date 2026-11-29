@@ -16,7 +16,7 @@ from ..core.auth import CurrentUser, current_user, merchant_user
 from ..core.config import settings
 from ..core.db import get_session
 from ..models import ChainTx, Nudge, Pool, PoolCommitment, PoolInvite
-from ..services import actions, cache, credit, forecasts, nudges, pools, qr, telegram, trust, voice
+from ..services import actions, cache, credit, flash_deals, forecasts, invoices, nudges, pools, qr, telegram, trust, voice
 from ..services.common import haversine_km, trust_band
 from .me import merchant_dict
 
@@ -218,5 +218,56 @@ async def get_tx(tx_id: str, user: CurrentUser = Depends(current_user), session:
         if await simulate_due(session, only_id=tx.id):
             await session.refresh(tx)
     return tx_ref(tx)
+
+
+class FlashDealBody(BaseModel):
+    pool_id: str | None = None
+    sku_id: str | None = None
+    discount_pct: int = Field(default=3, ge=1, le=20)
+    hours_valid: int = Field(default=12, ge=1, le=72)
+
+
+@router.get("/m/invoices")
+async def list_my_invoices(user: CurrentUser = Depends(merchant_user), session: AsyncSession = Depends(get_session)):
+    return await invoices.list_invoices(session, user.merchant.id)
+
+
+@router.post("/m/invoices/scan")
+async def scan_my_invoice(
+    image: UploadFile | None = File(default=None),
+    sample: bool = Form(default=False),
+    user: CurrentUser = Depends(merchant_user),
+    session: AsyncSession = Depends(get_session),
+):
+    data = await image.read() if image is not None else None
+    return await invoices.scan_invoice(
+        session,
+        user.merchant,
+        data or None,
+        image.content_type if image else None,
+        image.filename if image else None,
+        use_sample=sample or not data,
+    )
+
+
+@router.get("/m/flash-deals")
+async def list_my_flash_deals(user: CurrentUser = Depends(merchant_user), session: AsyncSession = Depends(get_session)):
+    return await flash_deals.list_flash_deals(session, user.merchant.id)
+
+
+@router.post("/m/flash-deals")
+async def create_my_flash_deal(
+    body: FlashDealBody,
+    user: CurrentUser = Depends(merchant_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await flash_deals.create_flash_deal(
+        session,
+        user.merchant,
+        pool_id=body.pool_id,
+        sku_id=body.sku_id,
+        discount_pct=body.discount_pct,
+        hours_valid=body.hours_valid,
+    )
 
 

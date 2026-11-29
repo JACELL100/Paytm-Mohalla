@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/Toaster";
 import { MHeader } from "@/components/merchant/MHeader";
 import { PoolProgress } from "@/components/merchant/PoolProgress";
 import { ConfirmCard } from "@/components/merchant/ConfirmCard";
+import { FlashDealCard } from "@/components/merchant/FlashDealCard";
 import { Stepper, Switch } from "@/components/merchant/bits";
 import type { CreditOffer, DeliveryStatus, HomeResponse, PendingAction, Pool } from "@/lib/types";
 
@@ -213,6 +214,8 @@ export default function PoolPage() {
             </motion.section>
           )}
         </AnimatePresence>
+
+        {funded && <FlashDealCard poolId={pool.id} skuId={pool.sku.id} skuName={pool.sku.name} />}
 
         {/* price */}
         <section className="grid grid-cols-3 gap-2 rounded-[26px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">

@@ -899,6 +899,82 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
   if (M("POST", "/telegram/test")) {
     return { ok: true, sent: 1 };
   }
+  if (M("GET", "/m/invoices")) {
+    return (s as any).invoices ?? [];
+  }
+  if (M("POST", "/m/invoices/scan")) {
+    const cola = s.pools.find((p) => s.skus.find((k) => k.id === p.sku_id)?.category === "cold_drinks") ?? s.pools[0];
+    const chips = s.pools.find((p) => s.skus.find((k) => k.id === p.sku_id)?.category === "snacks");
+    const inv = {
+      id: newId(),
+      status: "parsed",
+      created_at: iso(now),
+      supplier_name: "Shree Ganesh Distributors (Marol)",
+      bill_date: "2026-12-25",
+      total_paise: 968000,
+      potential_savings_paise: 54000,
+      units_added: 177,
+      source_mode: "sample",
+      items: [
+        {
+          raw_name: "Cola 2L Pet Case",
+          sku_id: cola?.sku_id ?? null,
+          sku_name: "Cola 2L",
+          sku_name_hi: "कोला 2 लीटर",
+          emoji: "🥤",
+          cases: 5,
+          units_added: 45,
+          bill_rate_paise: 90000,
+          pool_rate_paise: 84600,
+          potential_savings_paise: 27000,
+          recommended_pool_id: cola?.id ?? null,
+          pool_disc_bps: 600,
+        },
+        {
+          raw_name: "Masala Chips 50g Carton",
+          sku_id: chips?.sku_id ?? null,
+          sku_name: "Masala Chips 50g",
+          sku_name_hi: "मसाला चिप्स",
+          emoji: "🍟",
+          cases: 4,
+          units_added: 96,
+          bill_rate_paise: 48000,
+          pool_rate_paise: 45120,
+          potential_savings_paise: 11520,
+          recommended_pool_id: chips?.id ?? null,
+          pool_disc_bps: 600,
+        },
+      ],
+    };
+    ((s as any).invoices ??= []).unshift(inv);
+    return inv;
+  }
+  if (M("GET", "/m/flash-deals")) {
+    return (s as any).flashDeals ?? [];
+  }
+  if (M("POST", "/m/flash-deals")) {
+    const disc = Math.max(1, Math.min(20, Number(body?.discount_pct ?? 3)));
+    const sku = s.skus.find((k) => k.id === body?.sku_id) ?? s.skus[0];
+    const orig = sku ? Math.round((sku.base_case_price_paise / Math.max(1, sku.case_size)) * 1.15) : 9500;
+    const deal = {
+      id: newId(),
+      merchant_id: me.merchant_id!,
+      pool_id: body?.pool_id ?? null,
+      sku_id: sku?.id ?? null,
+      title_en: `${sku?.name ?? "Cola 2L"} · ${disc}% off MRP`,
+      title_hi: `${SKU_HI[sku?.name ?? "Cola 2L"] ?? "कोला 2 लीटर"} · ${disc}% की सीधी छूट`,
+      discount_pct: disc,
+      original_price_paise: orig,
+      deal_price_paise: Math.round((orig * (100 - disc)) / 100),
+      coupon_code: `MOHALLA-${Math.floor(1000 + Math.random() * 9000)}`,
+      broadcast_count: 1,
+      claims_count: 0,
+      expires_at: iso(now + 12 * 3600000),
+      created_at: iso(now),
+    };
+    ((s as any).flashDeals ??= []).unshift(deal);
+    return deal;
+  }
 
   throw new MockError(404, `Mock: no route for ${method} ${path}`);
 }

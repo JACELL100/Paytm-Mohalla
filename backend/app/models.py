@@ -404,3 +404,23 @@ class TelegramSubscription(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(TZDateTime)
     updated_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class FlashDeal(Base):
+    """Hyperlocal customer deal broadcast via Telegram when a kirana unlocks a bulk pool slab."""
+
+    __tablename__ = "flash_deals"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    merchant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("merchants.id"), index=True)
+    pool_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    sku_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("skus.id"))
+    title_en: Mapped[str] = mapped_column(String(160))
+    title_hi: Mapped[str] = mapped_column(String(160))
+    discount_pct: Mapped[int] = mapped_column(Integer)
+    original_price_paise: Mapped[int] = mapped_column(Integer)
+    deal_price_paise: Mapped[int] = mapped_column(Integer)
+    coupon_code: Mapped[str] = mapped_column(String(32), unique=True)
+    broadcast_count: Mapped[int] = mapped_column(Integer, default=0)
+    claims_count: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(TZDateTime)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)

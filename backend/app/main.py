@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from .core.config import ANVIL_MNEMONIC, API_DIR, settings
 from .core.db import engine, ensure_loop_compatible
 from .jobs import scheduler
-from .models import TelegramSubscription
+from .models import FlashDeal, TelegramSubscription
 from .routers import calls, demo, distributor, me, merchant, ops, public, telegram
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -35,6 +35,7 @@ async def lifespan(_app: FastAPI):
     await ensure_loop_compatible()
     async with engine.begin() as conn:
         await conn.run_sync(lambda c: TelegramSubscription.__table__.create(c, checkfirst=True))
+        await conn.run_sync(lambda c: FlashDeal.__table__.create(c, checkfirst=True))
     tasks = scheduler.start()
     yield
     await scheduler.stop(tasks)

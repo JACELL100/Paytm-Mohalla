@@ -429,3 +429,48 @@ export interface TelegramStatus {
   deep_link: string;
   active_subscribers: number;
 }
+
+export interface InvoiceItem {
+  raw_name: string;
+  sku_id: string | null;
+  sku_name: string;
+  sku_name_hi: string;
+  emoji: string;
+  cases: number;
+  units_added: number;
+  bill_rate_paise: number;
+  pool_rate_paise: number;
+  potential_savings_paise: number;
+  recommended_pool_id: string | null;
+  pool_disc_bps: number;
+}
+
+export interface ScannedInvoice {
+  id: string;
+  status: string;
+  created_at: string | null;
+  supplier_name: string;
+  bill_date: string;
+  total_paise: number;
+  potential_savings_paise: number;
+  units_added: number;
+  source_mode: "vision" | "sample" | "fallback";
+  items: InvoiceItem[];
+}
+
+export interface FlashDeal {
+  id: string;
+  merchant_id: string;
+  pool_id: string | null;
+  sku_id: string | null;
+  title_en: string;
+  title_hi: string;
+  discount_pct: number;
+  original_price_paise: number;
+  deal_price_paise: number;
+  coupon_code: string;
+  broadcast_count: number;
+  claims_count: number;
+  expires_at: string;
+  created_at: string;
+}
