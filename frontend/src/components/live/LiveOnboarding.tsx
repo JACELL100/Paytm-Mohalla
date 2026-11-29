@@ -64,7 +64,26 @@ function useGeolocate(onFound: (p: Pt) => void) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           setBusy(false);
+          // Laptops have no GPS: browsers fall back to Wi-Fi or IP location, which can be another city entirely
+          // (ISPs often route Mumbai traffic via Bengaluru). Trust the fix only as far as its reported accuracy.
+          const acc = pos.coords.accuracy; // metres
+          const km = Math.round(acc / 1000);
+          if (acc > 50_000 || (auto && acc > 2_000)) {
+            if (!auto)
+              toast(tx("Your browser couldn't find you precisely", "ब्राउज़र आपकी सही लोकेशन नहीं ढूँढ पाया"), {
+                body: tx(
+                  `Its guess was off by about ${km} km. Tap the map on your shop instead (a phone with GPS works best).`,
+                  `उसका अनुमान लगभग ${km} km गलत था। नक्शे पर अपनी दुकान पर टैप करें (GPS वाला फ़ोन सबसे सही रहता है)।`,
+                ),
+                tone: "error",
+              });
+            return;
+          }
           onFound({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          if (acc > 2_000)
+            toast(tx(`Approximate location (±${km} km)`, `अनुमानित लोकेशन (±${km} km)`), {
+              body: tx("Drag the pin to your exact spot.", "pin खींचकर सही जगह पर रखें।"),
+            });
         },
         (err) => {
           setBusy(false);
