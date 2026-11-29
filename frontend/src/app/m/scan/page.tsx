@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { NumberTicker, Skeleton } from "@/components/ui/primitives";
 import { TxBadge } from "@/components/ui/TxBadge";
 import { toast } from "@/components/ui/Toaster";
+import { useMerchantLayout } from "@/lib/merchant-view";
 import type { DeliveryConfirmResponse, MerchantDelivery } from "@/lib/types";
 
 const Scanner = dynamic(() => import("@yudiel/react-qr-scanner").then((m) => m.Scanner), {
@@ -55,6 +56,7 @@ function Viewfinder({ active }: { active: boolean }) {
 
 export default function ScanPage() {
   const { lang, t } = useLang();
+  const desktop = useMerchantLayout() === "desktop";
   const deliveries = useQuery<MerchantDelivery[]>("m:deliveries", api.mDeliveries, { interval: 5000 });
   const [cameraOk, setCameraOk] = useState<boolean | null>(null);
   const [paste, setPaste] = useState(false);
@@ -109,12 +111,19 @@ export default function ScanPage() {
   return (
     <div>
       <MHeader title={t("scan_title")} />
-      <div className="px-4">
+      <div className={desktop ? "mx-auto max-w-[960px]" : "px-4"}>
         <AnimatePresence mode="wait">
           {result ? (
-            <Success key="ok" r={result} onAgain={() => setResult(null)} />
+            <Success key="ok" r={result} onAgain={() => setResult(null)} desktop={desktop} />
           ) : (
-            <motion.div key="scan" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.98 }}>
+            <motion.div
+              key="scan"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              // Desktop: viewfinder on the left, the paste box and expected deliveries beside it.
+              className={desktop ? "grid items-start gap-6 md:grid-cols-2" : undefined}
+            >
               {/* viewfinder */}
               <div className="relative aspect-square overflow-hidden rounded-[32px] bg-[#05080f] shadow-[var(--shadow-lift)]">
                 {!paste && cameraOk && (
@@ -154,88 +163,90 @@ export default function ScanPage() {
                 <p className="absolute inset-x-0 bottom-5 text-center text-[13px] font-medium text-white/85">{t("scan_sub")}</p>
               </div>
 
-              {/* paste fallback */}
-              <div className="mt-4 rounded-[24px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
-                <button onClick={() => setPaste((p) => !p)} className="flex w-full items-center gap-3 text-left">
-                  <span className="grid size-10 place-items-center rounded-2xl bg-surface-2 text-ink-2">
-                    <ClipboardPaste className="size-[18px]" />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block text-[15px] font-semibold text-ink">{t("paste_code")}</span>
-                    <span className="block text-[12.5px] text-ink-3">{t("paste_hint")}</span>
-                  </span>
-                </button>
-                <AnimatePresence initial={false}>
-                  {paste && (
-                    <motion.form
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="overflow-hidden"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void submit(code);
-                      }}
-                    >
-                      <label htmlFor="qr-code" className="sr-only">
-                        {t("paste_code")}
-                      </label>
-                      <textarea
-                        id="qr-code"
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        rows={3}
-                        placeholder="MOHALLA1.…"
-                        className="mt-3 w-full resize-none rounded-2xl bg-surface-2 p-3 font-mono text-[12px] text-ink outline-none focus:shadow-[0_0_0_3px_var(--brand-soft)]"
-                      />
-                      <div className="mt-2 flex gap-2">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="md"
-                          onClick={async () => {
-                            try {
-                              setCode(await navigator.clipboard.readText());
-                            } catch {
-                              toast("Clipboard blocked — paste manually", { tone: "info" });
-                            }
-                          }}
-                        >
-                          <ClipboardPaste className="size-4" /> {lang === "hi" ? "पेस्ट" : "Paste"}
-                        </Button>
-                        <Button type="submit" size="md" className="flex-1" loading={busy} disabled={!code.trim()}>
-                          {t("verify")}
-                        </Button>
-                      </div>
-                    </motion.form>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* expected deliveries */}
-              <section className="mt-6">
-                <h2 className="mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("pending_deliveries")}</h2>
-                {deliveries.loading ? (
-                  <Skeleton className="h-[72px]" />
-                ) : pending.length === 0 ? (
-                  <p className="rounded-[22px] bg-surface-2 px-4 py-5 text-center text-[13.5px] text-ink-3">{t("no_deliveries")}</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {pending.map((d) => (
-                      <li key={d.pool.id} className="flex items-center gap-3 rounded-[22px] bg-surface p-3.5 hairline shadow-[var(--shadow-soft)]">
-                        <span className="grid size-11 place-items-center rounded-2xl bg-surface-2 text-[22px]">{d.pool.sku.emoji}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[15px] font-semibold text-ink">{d.pool.sku.name}</p>
-                          <p className="text-[12.5px] text-ink-3">
-                            {d.cases} {t("cases")} · {inr(d.amount_paise)} · {d.pool.distributor.name}
-                          </p>
+              <Side desktop={desktop}>
+                {/* paste fallback */}
+                <div className={cn("rounded-[24px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]", !desktop && "mt-4")}>
+                  <button onClick={() => setPaste((p) => !p)} className="flex w-full items-center gap-3 text-left">
+                    <span className="grid size-10 place-items-center rounded-2xl bg-surface-2 text-ink-2">
+                      <ClipboardPaste className="size-[18px]" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="block text-[15px] font-semibold text-ink">{t("paste_code")}</span>
+                      <span className="block text-[12.5px] text-ink-3">{t("paste_hint")}</span>
+                    </span>
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {paste && (
+                      <motion.form
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void submit(code);
+                        }}
+                      >
+                        <label htmlFor="qr-code" className="sr-only">
+                          {t("paste_code")}
+                        </label>
+                        <textarea
+                          id="qr-code"
+                          value={code}
+                          onChange={(e) => setCode(e.target.value)}
+                          rows={3}
+                          placeholder="MOHALLA1.…"
+                          className="mt-3 w-full resize-none rounded-2xl bg-surface-2 p-3 font-mono text-[12px] text-ink outline-none focus:shadow-[0_0_0_3px_var(--brand-soft)]"
+                        />
+                        <div className="mt-2 flex gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="md"
+                            onClick={async () => {
+                              try {
+                                setCode(await navigator.clipboard.readText());
+                              } catch {
+                                toast("Clipboard blocked — paste manually", { tone: "info" });
+                              }
+                            }}
+                          >
+                            <ClipboardPaste className="size-4" /> {lang === "hi" ? "पेस्ट" : "Paste"}
+                          </Button>
+                          <Button type="submit" size="md" className="flex-1" loading={busy} disabled={!code.trim()}>
+                            {t("verify")}
+                          </Button>
                         </div>
-                        <Package className="size-4 text-warn" />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+                      </motion.form>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* expected deliveries */}
+                <section className={desktop ? undefined : "mt-6"}>
+                  <h2 className="mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("pending_deliveries")}</h2>
+                  {deliveries.loading ? (
+                    <Skeleton className="h-[72px]" />
+                  ) : pending.length === 0 ? (
+                    <p className="rounded-[22px] bg-surface-2 px-4 py-5 text-center text-[13.5px] text-ink-3">{t("no_deliveries")}</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {pending.map((d) => (
+                        <li key={d.pool.id} className="flex items-center gap-3 rounded-[22px] bg-surface p-3.5 hairline shadow-[var(--shadow-soft)]">
+                          <span className="grid size-11 place-items-center rounded-2xl bg-surface-2 text-[22px]">{d.pool.sku.emoji}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[15px] font-semibold text-ink">{d.pool.sku.name}</p>
+                            <p className="text-[12.5px] text-ink-3">
+                              {d.cases} {t("cases")} · {inr(d.amount_paise)} · {d.pool.distributor.name}
+                            </p>
+                          </div>
+                          <Package className="size-4 text-warn" />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </Side>
             </motion.div>
           )}
         </AnimatePresence>
@@ -244,10 +255,16 @@ export default function ScanPage() {
   );
 }
 
-function Success({ r, onAgain }: { r: DeliveryConfirmResponse; onAgain: () => void }) {
+/** Desktop: the right-hand column next to the viewfinder. Phone: no wrapper. */
+function Side({ desktop, children }: { desktop: boolean; children: React.ReactNode }) {
+  if (!desktop) return <>{children}</>;
+  return <div className="min-w-0 space-y-6">{children}</div>;
+}
+
+function Success({ r, onAgain, desktop }: { r: DeliveryConfirmResponse; onAgain: () => void; desktop?: boolean }) {
   const { lang, t } = useLang();
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex flex-col items-center pt-4 text-center">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={cn("flex flex-col items-center pt-4 text-center", desktop && "mx-auto max-w-[560px]")}>
       <SuccessCheck size={84} />
       <h2 className="mt-5 text-[26px] font-semibold tracking-[-0.03em] text-ink">{t("delivery_confirmed")}</h2>
       <p className="mt-1 text-[14px] text-ink-2">

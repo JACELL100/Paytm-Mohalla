@@ -13,7 +13,7 @@ import Link from "next/link";
 import { BasisChip } from "@/components/data/bits";
 import type { ForecastDetail, ForecastSummary } from "@/lib/types";
 
-export function ForecastCard({ f, onOpen, index }: { f: ForecastSummary; onOpen: () => void; index: number }) {
+export function ForecastCard({ f, onOpen, index, className }: { f: ForecastSummary; onOpen: () => void; index: number; className?: string }) {
   const { lang, t } = useLang();
   const hot = f.uplift >= 2;
   return (
@@ -23,7 +23,7 @@ export function ForecastCard({ f, onOpen, index }: { f: ForecastSummary; onOpen:
       transition={{ delay: 0.1 + index * 0.07, type: "spring", stiffness: 260, damping: 26 }}
       whileTap={{ scale: 0.97 }}
       onClick={onOpen}
-      className="flex w-[168px] shrink-0 snap-start flex-col rounded-[24px] bg-surface p-4 text-left hairline shadow-[var(--shadow-soft)]"
+      className={cn("flex w-[168px] shrink-0 snap-start flex-col rounded-[24px] bg-surface p-4 text-left hairline shadow-[var(--shadow-soft)]", className)}
     >
       <div className="flex items-center justify-between">
         <span className="text-[28px] leading-none">{f.emoji}</span>

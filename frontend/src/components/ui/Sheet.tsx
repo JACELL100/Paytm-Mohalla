@@ -3,11 +3,14 @@
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/format";
+import { useMerchantLayout } from "@/lib/merchant-view";
 import { OverlayPortal } from "./OverlayPortal";
 
 /**
- * Bottom sheet (mobile) — positioned inside the nearest `relative` container so it stays in the phone frame.
+ * Bottom sheet (mobile), rendered into the merchant overlay layer (`#m-overlay`) so it stays in the phone frame.
+ * Only used under /m: in the merchant desktop layout (full-viewport overlay) it becomes a centred dialog.
  */
 export function Sheet({
   open,
@@ -28,6 +31,49 @@ export function Sheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+  const layout = useMerchantLayout();
+  const path = usePathname() ?? "";
+  const desktop = layout === "desktop" && (path === "/m" || path.startsWith("/m/"));
+  if (desktop) {
+    return (
+      <OverlayPortal>
+        <AnimatePresence>
+          {open && (
+            <div className="pointer-events-auto absolute inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true">
+              <motion.button
+                aria-label="Close"
+                className="absolute inset-0 cursor-default bg-[#020611]/45 backdrop-blur-[3px]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={onClose}
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 14 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.16 } }}
+                transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                className={cn(
+                  "relative z-10 max-h-[min(88dvh,820px)] w-full max-w-[480px] overflow-y-auto rounded-[28px] bg-surface px-6 pb-7 pt-5 shadow-[var(--shadow-float)] hairline",
+                  className,
+                )}
+              >
+                <button
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="absolute right-4 top-4 z-10 grid size-9 place-items-center rounded-full text-ink-3 transition hover:bg-surface-2 hover:text-ink"
+                >
+                  <X className="size-[18px]" />
+                </button>
+                {title ? <div className="mb-4 pr-10 text-[19px] font-semibold tracking-[-0.02em] text-ink">{title}</div> : <div className="h-6" />}
+                {children}
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+      </OverlayPortal>
+    );
+  }
   return (
     <OverlayPortal>
     <AnimatePresence>

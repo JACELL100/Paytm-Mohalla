@@ -84,7 +84,22 @@ export default function MapPickerInner({ center, pin, onPick, cells, selected, o
           </Polygon>
         );
       })}
-      {pin && <Marker position={[pin.lat, pin.lng]} icon={pinIcon} zIndexOffset={1000} />}
+      {pin && (
+        <Marker
+          position={[pin.lat, pin.lng]}
+          icon={pinIcon}
+          zIndexOffset={1000}
+          draggable
+          autoPan
+          title="Drag to move"
+          eventHandlers={{
+            dragend: (e) => {
+              const p = (e.target as L.Marker).getLatLng();
+              onPick({ lat: p.lat, lng: p.lng });
+            },
+          }}
+        />
+      )}
     </MapContainer>
   );
 }

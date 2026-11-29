@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ChevronLeft, LogOut } from "lucide-react";
+import { ArrowLeft, ChevronLeft, LogOut } from "lucide-react";
 import { useLang } from "@/lib/i18n";
 import { signOut } from "@/lib/auth";
 import { clearQueries } from "@/lib/query";
 import { cn } from "@/lib/format";
+import { useMerchantLayout } from "@/lib/merchant-view";
 
 export function LangToggle({ className }: { className?: string }) {
   const { lang, setLang } = useLang();
@@ -43,12 +44,40 @@ export function MHeader({
   large?: boolean;
 }) {
   const router = useRouter();
+  const layout = useMerchantLayout();
+  const { lang } = useLang();
+  const goBack = () => (window.history.length > 1 ? router.back() : router.push("/m"));
+  if (layout === "desktop") {
+    // Page title row under the desktop top bar (which already holds the language toggle).
+    return (
+      <header className="mb-6">
+        {back && (
+          <button
+            onClick={goBack}
+            className="mb-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-2 pl-2.5 pr-3.5 text-[13px] font-medium text-ink-2 transition hover:bg-surface-3 hover:text-ink"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden />
+            <span className={lang === "hi" ? "lang-hi" : undefined}>{lang === "hi" ? "वापस" : "Back"}</span>
+          </button>
+        )}
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            {subtitle && <p className="truncate text-[14px] text-ink-3">{subtitle}</p>}
+            {title && (
+              <h1 className={cn("mt-0.5 truncate font-semibold leading-tight tracking-[-0.03em] text-ink", large ? "text-[32px]" : "text-[28px]")}>{title}</h1>
+            )}
+          </div>
+          {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
       <div className="flex min-w-0 items-center gap-2">
         {back && (
           <button
-            onClick={() => (window.history.length > 1 ? router.back() : router.push("/m"))}
+            onClick={goBack}
             aria-label="Back"
             className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full text-ink transition hover:bg-surface-2 active:scale-95"
           >

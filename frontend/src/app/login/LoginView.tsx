@@ -45,6 +45,7 @@ export function LoginView() {
       const t = await getSupabaseToken();
       if (!t || !alive) return;
       setBusy("supabase");
+      clearQueries(); // drop any cached /me error from the area we were bounced out of
       try {
         const me = await api.me();
         if (alive) router.replace(nextParam() ?? homeFor(me.profile.role));

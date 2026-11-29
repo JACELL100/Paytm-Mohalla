@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/Toaster";
 import { BasisChip, SalesBars } from "@/components/data/bits";
+import { useMerchantLayout } from "@/lib/merchant-view";
 import type { SalesOverview, SalesUpload, UploadResult } from "@/lib/data-types";
 
 type Stage = "idle" | "reading" | "uploading" | "forecasting" | "done" | "error";
@@ -27,6 +28,7 @@ const STAGES: Record<Exclude<Stage, "idle" | "done" | "error">, { hi: string; en
 export default function SalesPage() {
   const { lang } = useLang();
   const hi = lang === "hi";
+  const desktop = useMerchantLayout() === "desktop";
   const q = useQuery<SalesOverview>("data:sales", () => dataApi.sales(60), { staleMs: 3000 });
   const s = q.data;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -97,21 +99,22 @@ export default function SalesPage() {
   const busy = stage === "reading" || stage === "uploading" || stage === "forecasting";
 
   return (
-    <div className="pb-6">
+    <div className={desktop ? undefined : "pb-6"}>
       <MHeader back title={hi ? "मेरी बिक्री" : "My sales"} subtitle={hi ? "My sales" : "मेरी बिक्री"} />
-      <div className="space-y-5 px-4">
+      {/* desktop: chart full width, then upload + manual entry side by side, then last upload + bill scan */}
+      <div className={desktop ? "space-y-6" : "space-y-5 px-4"}>
         {/* chart */}
-        <section className="rounded-[26px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
+        <section className={cn("rounded-[26px] bg-surface hairline shadow-[var(--shadow-soft)]", desktop ? "p-6" : "p-4")}>
           <div className="flex items-center justify-between gap-2">
             <h2 className={cn("text-[15px] font-semibold text-ink", hi && "lang-hi")}>{hi ? "रोज़ की बिक्री (60 दिन)" : "Daily sales (60 days)"}</h2>
             {s && <BasisChip basis={s.basis} lang={lang} />}
           </div>
           {!s ? (
-            <Skeleton className="mt-3 h-40" />
+            <Skeleton className={cn("mt-3", desktop ? "h-64" : "h-40")} />
           ) : s.days.length ? (
             <>
-              <SalesBars days={s.days} lang={lang} />
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              {desktop ? <SalesBars days={s.days} lang={lang} width={1000} height={220} /> : <SalesBars days={s.days} lang={lang} />}
+              <div className={cn("mt-3 grid grid-cols-3 gap-2 text-center", desktop && "mx-auto max-w-[720px] gap-3")}>
                 <Stat label={hi ? "कुल" : "Total"} value={inr(s.total_paise)} />
                 <Stat label={hi ? "पिछले 7 दिन / रोज़" : "Last 7 days / day"} value={inr(s.last7_avg_paise)} />
                 <Stat label={hi ? "दिन दर्ज" : "Days recorded"} value={String(s.days_of_sales)} />
@@ -134,110 +137,120 @@ export default function SalesPage() {
           )}
         </section>
 
-        {/* upload */}
-        <section className="overflow-hidden rounded-[26px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
-          <div className="flex items-start gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
-              <FileSpreadsheet className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <h2 className={cn("text-[15px] font-semibold text-ink", hi && "lang-hi")}>{hi ? "Paytm स्टेटमेंट अपलोड करें" : "Upload Paytm statement"}</h2>
-              <p className={cn("mt-0.5 text-[12.5px] leading-relaxed text-ink-3", hi && "lang-hi")}>
-                {hi
-                  ? "Paytm for Business ऐप → Payments → Download statement (CSV, Excel या PDF)। सिर्फ़ सफल भुगतान गिने जाते हैं।"
-                  : "Paytm for Business app → Payments → Download statement (CSV, Excel or PDF). Only successful payments count."}
-              </p>
+        <Row desktop={desktop}>
+          {/* upload */}
+          <section className="overflow-hidden rounded-[26px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+                <FileSpreadsheet className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className={cn("text-[15px] font-semibold text-ink", hi && "lang-hi")}>{hi ? "Paytm स्टेटमेंट अपलोड करें" : "Upload Paytm statement"}</h2>
+                <p className={cn("mt-0.5 text-[12.5px] leading-relaxed text-ink-3", hi && "lang-hi")}>
+                  {hi
+                    ? "Paytm for Business ऐप → Payments → Download statement (CSV, Excel या PDF)। सिर्फ़ सफल भुगतान गिने जाते हैं।"
+                    : "Paytm for Business app → Payments → Download statement (CSV, Excel or PDF). Only successful payments count."}
+                </p>
+              </div>
             </div>
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,.xlsx,.xlsm,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void upload(f, f.name);
-              e.target.value = "";
-            }}
-          />
-          <Button className="mt-4 w-full" size="lg" disabled={busy} onClick={() => fileRef.current?.click()}>
-            <Upload className="size-4" /> {hi ? "फ़ाइल चुनें" : "Choose file"}
-          </Button>
-          <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
-            <Button variant="secondary" size="md" disabled={busy} onClick={trySample}>
-              <FileUp className="size-4" /> {hi ? "सैंपल स्टेटमेंट से आज़माएँ" : "Try a sample statement"}
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,.xlsx,.xlsm,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void upload(f, f.name);
+                e.target.value = "";
+              }}
+            />
+            <Button className="mt-4 w-full" size="lg" disabled={busy} onClick={() => fileRef.current?.click()}>
+              <Upload className="size-4" /> {hi ? "फ़ाइल चुनें" : "Choose file"}
             </Button>
-            <Button variant="ghost" size="md" aria-label={hi ? "सैंपल डाउनलोड" : "Download sample"} onClick={() => download("csv")}>
-              <Download className="size-4" />
-            </Button>
-          </div>
+            <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+              <Button variant="secondary" size="md" disabled={busy} onClick={trySample}>
+                <FileUp className="size-4" /> {hi ? "सैंपल स्टेटमेंट से आज़माएँ" : "Try a sample statement"}
+              </Button>
+              <Button variant="ghost" size="md" aria-label={hi ? "सैंपल डाउनलोड" : "Download sample"} onClick={() => download("csv")}>
+                <Download className="size-4" />
+              </Button>
+            </div>
 
-          <AnimatePresence mode="wait">
-            {busy && (
-              <motion.div key="busy" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4" aria-live="polite">
-                <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                  <motion.div className="h-full rounded-full bg-brand" animate={{ width: `${STAGES[stage as keyof typeof STAGES].pct}%` }} transition={{ duration: 0.6, ease: "easeOut" }} />
-                </div>
-                <p className={cn("mt-2 text-[13px] text-ink-2", hi && "lang-hi")}>{STAGES[stage as keyof typeof STAGES][lang]}</p>
-              </motion.div>
-            )}
-            {stage === "error" && err && (
-              <motion.p key="err" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 rounded-2xl bg-danger-soft p-3 text-[13px] text-danger" role="alert">
-                {err}
-              </motion.p>
-            )}
-            {stage === "done" && result && <ResultCard key="done" r={result} />}
-          </AnimatePresence>
-        </section>
+            <AnimatePresence mode="wait">
+              {busy && (
+                <motion.div key="busy" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4" aria-live="polite">
+                  <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                    <motion.div className="h-full rounded-full bg-brand" animate={{ width: `${STAGES[stage as keyof typeof STAGES].pct}%` }} transition={{ duration: 0.6, ease: "easeOut" }} />
+                  </div>
+                  <p className={cn("mt-2 text-[13px] text-ink-2", hi && "lang-hi")}>{STAGES[stage as keyof typeof STAGES][lang]}</p>
+                </motion.div>
+              )}
+              {stage === "error" && err && (
+                <motion.p key="err" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 rounded-2xl bg-danger-soft p-3 text-[13px] text-danger" role="alert">
+                  {err}
+                </motion.p>
+              )}
+              {stage === "done" && result && <ResultCard key="done" r={result} />}
+            </AnimatePresence>
+          </section>
 
-        {/* manual / voice entry */}
-        <section className="rounded-[26px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
-          <h2 className={cn("text-[15px] font-semibold text-ink", hi && "lang-hi")}>{hi ? "आज की बिक्री लिखें" : "Enter a day's sales"}</h2>
-          <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-surface-2 p-1 text-[13px] font-semibold">
-            {(["today", "yesterday"] as const).map((d) => (
-              <button key={d} onClick={() => setEntryDay(d)} className={cn("h-8 rounded-full transition", entryDay === d ? "bg-surface text-ink shadow-[var(--shadow-soft)]" : "text-ink-3")}>
-                {d === "today" ? (hi ? "आज" : "Today") : hi ? "कल" : "Yesterday"}
-              </button>
-            ))}
-          </div>
-          <div className="mt-3 flex gap-2">
-            <label className="flex h-12 flex-1 items-center gap-2 rounded-2xl bg-surface-2 px-4">
-              <span className="text-[15px] font-semibold text-ink-3">₹</span>
-              <input
-                inputMode="decimal"
-                value={entry}
-                onChange={(e) => setEntry(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && saveEntry()}
-                placeholder="4,200"
-                aria-label={hi ? "बिक्री की रकम" : "Sales amount"}
-                className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-3"
-              />
-            </label>
-            <Button size="lg" loading={saving} disabled={!entry} onClick={saveEntry}>
-              {hi ? "लिखें" : "Save"}
-            </Button>
-          </div>
-          <Link href="/m/talk" className={cn("mt-3 flex items-center gap-2 text-[12.5px] text-ink-3", hi && "lang-hi")}>
-            <Mic className="size-4 text-brand-ink" />
-            {hi ? "या साथी से बोलिए: “आज 4200 की बिक्री हुई”" : "Or tell Saathi: “aaj 4200 ki bikri hui”"}
+          {/* manual / voice entry */}
+          <section className="rounded-[26px] bg-surface p-4 hairline shadow-[var(--shadow-soft)]">
+            <h2 className={cn("text-[15px] font-semibold text-ink", hi && "lang-hi")}>{hi ? "आज की बिक्री लिखें" : "Enter a day's sales"}</h2>
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-surface-2 p-1 text-[13px] font-semibold">
+              {(["today", "yesterday"] as const).map((d) => (
+                <button key={d} onClick={() => setEntryDay(d)} className={cn("h-8 rounded-full transition", entryDay === d ? "bg-surface text-ink shadow-[var(--shadow-soft)]" : "text-ink-3")}>
+                  {d === "today" ? (hi ? "आज" : "Today") : hi ? "कल" : "Yesterday"}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <label className="flex h-12 flex-1 items-center gap-2 rounded-2xl bg-surface-2 px-4">
+                <span className="text-[15px] font-semibold text-ink-3">₹</span>
+                <input
+                  inputMode="decimal"
+                  value={entry}
+                  onChange={(e) => setEntry(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && saveEntry()}
+                  placeholder="4,200"
+                  aria-label={hi ? "बिक्री की रकम" : "Sales amount"}
+                  className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-3"
+                />
+              </label>
+              <Button size="lg" loading={saving} disabled={!entry} onClick={saveEntry}>
+                {hi ? "लिखें" : "Save"}
+              </Button>
+            </div>
+            <Link href="/m/talk" className={cn("mt-3 flex items-center gap-2 text-[12.5px] text-ink-3", hi && "lang-hi")}>
+              <Mic className="size-4 text-brand-ink" />
+              {hi ? "या साथी से बोलिए: “आज 4200 की बिक्री हुई”" : "Or tell Saathi: “aaj 4200 ki bikri hui”"}
+            </Link>
+          </section>
+        </Row>
+
+        <Row desktop={desktop}>
+          {/* last upload */}
+          {s?.last_upload && stage !== "done" && <LastUpload u={s.last_upload} />}
+
+          <Link href="/m/bill" className="flex items-center gap-3 rounded-[22px] bg-surface p-3.5 hairline shadow-[var(--shadow-soft)] transition active:scale-[0.985]">
+            <span className="grid size-11 place-items-center rounded-2xl bg-surface-2 text-ink-2">
+              <ReceiptText className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={cn("text-[14.5px] font-semibold text-ink", hi && "lang-hi")}>{hi ? "बिल स्कैन करें" : "Scan a bill"}</p>
+              <p className={cn("text-[12.5px] text-ink-3", hi && "lang-hi")}>{hi ? "स्टॉक और आपकी दुकान का सामान अपने-आप अपडेट" : "Updates your stock and what your shop sells"}</p>
+            </div>
           </Link>
-        </section>
-
-        {/* last upload */}
-        {s?.last_upload && stage !== "done" && <LastUpload u={s.last_upload} />}
-
-        <Link href="/m/bill" className="flex items-center gap-3 rounded-[22px] bg-surface p-3.5 hairline shadow-[var(--shadow-soft)] transition active:scale-[0.985]">
-          <span className="grid size-11 place-items-center rounded-2xl bg-surface-2 text-ink-2">
-            <ReceiptText className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className={cn("text-[14.5px] font-semibold text-ink", hi && "lang-hi")}>{hi ? "बिल स्कैन करें" : "Scan a bill"}</p>
-            <p className={cn("text-[12.5px] text-ink-3", hi && "lang-hi")}>{hi ? "स्टॉक और आपकी दुकान का सामान अपने-आप अपडेट" : "Updates your stock and what your shop sells"}</p>
-          </div>
-        </Link>
+        </Row>
       </div>
     </div>
   );
+}
+
+/** Desktop: a two-up row of cards. Phone: no wrapper (cards stay in the page's single column). */
+function Row({ desktop, children }: { desktop: boolean; children: React.ReactNode }) {
+  if (!desktop) return <>{children}</>;
+  return <div className="grid items-start gap-6 md:grid-cols-2">{children}</div>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

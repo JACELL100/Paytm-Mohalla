@@ -55,13 +55,16 @@ export function SalesBars({
   days,
   lang,
   height = 150,
+  width = 340,
 }: {
   days: { day: string; amount_paise: number }[];
   lang: Lang;
   height?: number;
+  /** viewBox width: pass a larger value for a wide (desktop) chart so it doesn't scale up in height. */
+  width?: number;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 340;
+  const W = width;
   const H = height;
   const { max, avg } = useMemo(() => {
     const vals = days.map((d) => d.amount_paise);

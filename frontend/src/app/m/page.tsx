@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, ChevronRight, Clock, Phone, Users, Wallet } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock, Layers, Mic, Phone, PiggyBank, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { useLang } from "@/lib/i18n";
@@ -18,7 +18,9 @@ import { CallMeRow, LiveCallCard } from "@/components/merchant/calls";
 import { EmptyPools } from "@/components/merchant/EmptyPools";
 import { SimulationBadge } from "@/components/ui/SimulationBadge";
 import { RealDataRow, TopupButton } from "@/components/data/HomeBits";
-import type { HomeResponse, Pool } from "@/lib/types";
+import { useMe } from "@/components/RoleGate";
+import { useMerchantLayout } from "@/lib/merchant-view";
+import type { HomeResponse, Pool, TrustResponse } from "@/lib/types";
 
 const rise = {
   hidden: { opacity: 0, y: 16 },
@@ -35,6 +37,16 @@ export default function MerchantHome() {
   const hour = now ? Number(new Date(now).toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" })) : 9;
   const greet = hour < 12 ? t("greeting_morning") : hour < 17 ? t("greeting_afternoon") : t("greeting_evening");
   const first = h?.merchant.owner_name.split(" ")[0] ?? "";
+  const layout = useMerchantLayout();
+
+  if (layout === "desktop") {
+    return (
+      <>
+        <DesktopHome h={h} now={now} title={`${greet}, ${first} ${t("ji")}`} onForecast={setFc} />
+        <ForecastSheet category={fc} onClose={() => setFc(null)} />
+      </>
+    );
+  }
 
   return (
     <div className="px-4">
@@ -246,5 +258,286 @@ function ActivePoolRow({ pool: p }: { pool: Pool }) {
       </div>
       <ChevronRight className="size-4 shrink-0 text-ink-3" />
     </Link>
+  );
+}
+
+/* ================================================================ desktop dashboard */
+
+const DH = {
+  overview: { hi: "आपकी दुकान का आज का हाल", en: "Your shop at a glance" },
+  talk_cta: { hi: "साथी से बोलें", en: "Talk to Saathi" },
+  pools: { hi: "Pools", en: "Pools" },
+  active_sub: { hi: "चल रहे pools", en: "active pools" },
+  invites_sub: { hi: "नए न्योते", en: "new invites" },
+  wallet_sub: { hi: "Pool order के लिए", en: "For pool orders" },
+  sales_entry: { hi: "बिक्री और स्टॉक", en: "Sales & stock" },
+  calls: { hi: "साथी से बात", en: "Talk to Saathi" },
+  all_calls: { hi: "सभी कॉल", en: "All calls" },
+  see_more: { hi: "और देखें", en: "Details" },
+} satisfies Record<string, { hi: string; en: string }>;
+
+function DSection({ title, action, children }: { title: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between gap-3 px-1">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** KPI tile, same shape as the distributor dashboard's Summary tiles. */
+function Kpi({
+  label,
+  icon: Icon,
+  i,
+  children,
+  sub,
+  href,
+  action,
+}: {
+  label: string;
+  icon: LucideIcon;
+  i: number;
+  children: React.ReactNode;
+  sub?: React.ReactNode;
+  href?: string;
+  action?: React.ReactNode;
+}) {
+  const body = (
+    <>
+      <div className="flex items-center justify-between">
+        <p className="text-[12.5px] font-medium text-ink-2">{label}</p>
+        <Icon className="size-4 text-brand-ink" aria-hidden />
+      </div>
+      <div className="mt-3 text-[28px] font-semibold leading-none tracking-[-0.03em] text-ink">{children}</div>
+      <div className="mt-2 flex min-h-6 items-center justify-between gap-2 text-[12px] text-ink-3">
+        <span className="min-w-0 truncate">{sub}</span>
+        {action}
+      </div>
+    </>
+  );
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: i * 0.05, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      whileHover={{ y: -2 }}
+      className="rounded-3xl bg-surface hairline shadow-[var(--shadow-soft)]"
+    >
+      {href ? (
+        <Link href={href} className="block p-5">
+          {body}
+        </Link>
+      ) : (
+        <div className="p-5">{body}</div>
+      )}
+    </motion.div>
+  );
+}
+
+function DesktopHome({ h, now, title, onForecast }: { h: HomeResponse | undefined; now: number; title: string; onForecast: (category: string) => void }) {
+  const { lang, t } = useLang();
+  const me = useMe();
+  const hi = lang === "hi";
+  const L = (k: keyof typeof DH) => DH[k][lang];
+  const merchant = h?.merchant ?? me?.merchant ?? null;
+  const area = merchant?.area_name?.trim();
+
+  return (
+    <div>
+      {/* greeting / title row */}
+      <motion.header
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        className="flex flex-wrap items-end justify-between gap-4"
+      >
+        <div className="min-w-0">
+          <p className="truncate text-[14px] text-ink-3">
+            {merchant?.name ?? " "}
+            {area ? ` · ${area}` : ""}
+          </p>
+          {h ? (
+            <h1 className="mt-0.5 text-[30px] font-semibold leading-tight tracking-[-0.03em] text-ink">{title}</h1>
+          ) : (
+            <Skeleton className="mt-1.5 h-9 w-80" />
+          )}
+          <p className={cn("mt-1 text-[14.5px] text-ink-2", hi && "lang-hi")}>{L("overview")}</p>
+        </div>
+        <Link
+          href="/m/talk"
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-navy px-4 text-[14px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(0,46,110,0.6)] transition hover:bg-navy-2 dark:bg-brand dark:text-[#00142e]"
+        >
+          <Mic className="size-4" aria-hidden />
+          <span className={hi ? "lang-hi" : undefined}>{L("talk_cta")}</span>
+        </Link>
+      </motion.header>
+
+      <LiveCallCard className="mt-6" />
+
+      {/* KPI tiles: only numbers the home response actually has */}
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {!h ? (
+          [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[118px] rounded-3xl" />)
+        ) : (
+          <>
+            <Kpi i={0} label={t("saved_total")} icon={PiggyBank} sub={`${h.savings.pools_joined} ${t("across_pools")}`}>
+              <NumberTicker value={h.savings.total_paise} format={(v) => inr(v)} className="text-ok" />
+            </Kpi>
+            <Kpi
+              i={1}
+              label={t("trust_score")}
+              icon={ShieldCheck}
+              href="/m/trust"
+              sub={<span className="font-medium text-ink-2">{h.trust.band}</span>}
+              action={<ChevronRight className="size-4" aria-hidden />}
+            >
+              <NumberTicker value={h.trust.score} />
+              <span className="ml-1 text-[14px] font-normal tracking-normal text-ink-3">/ 900</span>
+            </Kpi>
+            <Kpi
+              i={2}
+              label={L("pools")}
+              icon={Layers}
+              sub={
+                h.invites.length > 0 ? (
+                  <span className="font-medium text-brand-ink">
+                    +{h.invites.length} {L("invites_sub")}
+                  </span>
+                ) : (
+                  L("active_sub")
+                )
+              }
+            >
+              <NumberTicker value={h.active_pools.length} />
+            </Kpi>
+            <Kpi i={3} label={t("wallet")} icon={Wallet} sub={L("wallet_sub")} action={<TopupButton />}>
+              <NumberTicker value={h.wallet.balance_paise} format={(v) => inr(v)} />
+            </Kpi>
+          </>
+        )}
+      </div>
+
+      {/* main + side columns */}
+      <div className="mt-8 grid grid-cols-12 gap-6">
+        <div className="col-span-12 space-y-8 lg:col-span-8">
+          {!h ? (
+            <>
+              <Skeleton className="h-56 rounded-3xl" />
+              <Skeleton className="h-40 rounded-3xl" />
+            </>
+          ) : (
+            <>
+              {h.invites.length > 0 && (
+                <DSection title={t("pool_invite")}>
+                  <div className="grid gap-4 xl:grid-cols-2">
+                    {h.invites.map((p, i) => (
+                      <InviteCard key={p.id} pool={p} now={now} featured={i === 0} />
+                    ))}
+                  </div>
+                </DSection>
+              )}
+
+              {h.active_pools.length > 0 && (
+                <DSection title={t("your_pools")}>
+                  <div className="grid gap-3 xl:grid-cols-2">
+                    {h.active_pools.map((p) => (
+                      <ActivePoolRow key={p.id} pool={p} />
+                    ))}
+                  </div>
+                </DSection>
+              )}
+
+              {h.invites.length === 0 && h.active_pools.length === 0 && <EmptyPools first={h.savings.pools_joined === 0} />}
+
+              {h.forecasts.length > 0 && (
+                <DSection title={t("this_week")}>
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+                    {h.forecasts.map((f, i) => (
+                      <ForecastCard key={f.category} f={f} index={i} onOpen={() => onForecast(f.category)} className="w-auto" />
+                    ))}
+                  </div>
+                </DSection>
+              )}
+
+              <DSection title={<span className={hi ? "lang-hi" : undefined}>{L("sales_entry")}</span>}>
+                <RealDataRow />
+              </DSection>
+            </>
+          )}
+        </div>
+
+        <aside className="col-span-12 space-y-6 lg:col-span-4">
+          {!h ? (
+            <>
+              <Skeleton className="h-56 rounded-[30px]" />
+              <Skeleton className="h-48 rounded-3xl" />
+            </>
+          ) : (
+            <>
+              <SoundboxCard nudges={h.nudges} />
+              <TrustCard score={h.trust.score} band={h.trust.band} />
+              <DSection
+                title={<span className={hi ? "lang-hi" : undefined}>{L("calls")}</span>}
+                action={
+                  <Link href="/m/calls" className={cn("inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-brand-ink", hi && "lang-hi")}>
+                    {L("all_calls")} <ChevronRight className="size-3.5" aria-hidden />
+                  </Link>
+                }
+              >
+                <CallMeRow />
+              </DSection>
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Side-column trust summary; shares the trust page's cache key ("m:trust") so both stay in sync. */
+function TrustCard({ score, band }: { score: number; band: string }) {
+  const { lang, t } = useLang();
+  const q = useQuery<TrustResponse>("m:trust", api.trustMe, { staleMs: 30000 });
+  const d = q.data;
+  const rows = d
+    ? [
+        { k: t("honoured"), v: d.components.honoured_rate, label: `${Math.round(d.components.honoured_rate * 100)}%` },
+        { k: t("pools_joined"), v: Math.min(1, d.components.pools_joined / 10), label: String(d.components.pools_joined) },
+        { k: t("stability"), v: d.components.sales_stability, label: `${Math.round(d.components.sales_stability * 100)}%` },
+        { k: t("tenure_paytm"), v: Math.min(1, d.components.tenure_months / 24), label: `${d.components.tenure_months} ${t("months")}` },
+      ]
+    : null;
+  return (
+    <section className="rounded-3xl bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
+      <div className="flex items-center gap-4">
+        <TrustRing score={score} size={76} stroke={7}>
+          <span className="tabular text-[19px] font-semibold tracking-[-0.02em] text-ink">{score}</span>
+        </TrustRing>
+        <div className="min-w-0 flex-1">
+          <p className="text-[12.5px] font-medium text-ink-3">{t("trust_score")}</p>
+          <p className="text-[17px] font-semibold tracking-[-0.02em] text-ink">{band}</p>
+        </div>
+        <Link href="/m/trust" className={cn("inline-flex shrink-0 items-center gap-0.5 text-[12.5px] font-semibold text-brand-ink", lang === "hi" && "lang-hi")}>
+          {DH.see_more[lang]} <ChevronRight className="size-3.5" aria-hidden />
+        </Link>
+      </div>
+      <ul className="mt-5 space-y-3">
+        {rows
+          ? rows.map((r) => (
+              <li key={r.k}>
+                <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
+                  <span className="text-ink-2">{r.k}</span>
+                  <span className="tabular font-semibold text-ink">{r.label}</span>
+                </div>
+                <MiniProgress value={r.v} max={1} tone="ok" className="h-1.5" />
+              </li>
+            ))
+          : [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-7" />)}
+      </ul>
+    </section>
   );
 }

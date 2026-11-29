@@ -1,11 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { BatteryFull, ExternalLink, Signal, Wifi } from "lucide-react";
+import { BatteryFull, MapPin, Monitor, Signal, Wifi } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { useMe } from "@/components/RoleGate";
+import { Logo } from "@/components/ui/Logo";
+import { Skeleton } from "@/components/ui/primitives";
 import { useDemoNow } from "@/lib/clock";
 import { mocksEnabled } from "@/lib/config";
-import { useSyncExternalStore } from "react";
-import { Logo } from "@/components/ui/Logo";
+import { cn } from "@/lib/format";
+import { useLang } from "@/lib/i18n";
+import { setMerchantView } from "@/lib/merchant-view";
 
 function StatusBar() {
   const now = useDemoNow();
@@ -26,8 +30,9 @@ function StatusBar() {
 }
 
 /**
- * On desktop the merchant app sits in a refined phone frame on an ambient background (great on a projector);
- * on real phones it is full-screen.
+ * Phone view: on md+ the merchant app sits in a refined phone frame on an ambient background (great on a
+ * projector), next to the signed-in shop's name and a switch back to the desktop dashboard. On real phones it is
+ * full-screen with no extras.
  */
 export function PhoneFrame({ children }: { children: React.ReactNode }) {
   const mocks = useSyncExternalStore(
@@ -35,6 +40,11 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
     mocksEnabled,
     () => false,
   );
+  const me = useMe();
+  const { lang } = useLang();
+  const hi = lang === "hi";
+  const m = me?.merchant ?? null;
+  const area = m?.area_name?.trim();
   return (
     <div className="relative min-h-dvh md:flex md:h-dvh md:items-center md:justify-center md:gap-16 md:overflow-clip md:bg-[#e9edf3] md:p-6">
       {/* ambient background */}
@@ -46,29 +56,45 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
 
       <aside className="relative z-10 hidden max-w-[300px] lg:block">
         <Logo size={30} />
-        <p className="mt-8 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-3">Live demo</p>
-        <h2 className="mt-2 text-[30px] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">Ramesh&apos;s phone</h2>
-        <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-          Ramesh General Store, Marol. Voice-first in Hindi — like a Paytm Soundbox that acts on what&apos;s coming.
+        <p className={cn("mt-8 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-3", hi && "lang-hi")}>{hi ? "आपकी दुकान" : "Your shop"}</p>
+        {m ? (
+          <>
+            <h2 className="mt-2 text-[30px] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">{m.name}</h2>
+            {area && (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-2">
+                <MapPin className="size-4 text-ink-3" aria-hidden /> {area}
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="mt-3 space-y-2" aria-hidden>
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="h-4 w-32" />
+          </div>
+        )}
+        <p className={cn("mt-3 text-[15px] leading-relaxed text-ink-2", hi && "lang-hi")}>
+          {hi
+            ? "आपका Mohalla ऐप, फ़ोन जैसा: बोलकर order करें, पास की दुकानों के साथ pool में बचत करें।"
+            : "Your Mohalla app as it looks on a phone: order by voice and save by pooling with shops nearby."}
         </p>
-        <div className="mt-8 space-y-2">
-          <Link
-            href="/ops"
-            target="_blank"
-            className="flex items-center justify-between rounded-2xl bg-white/70 px-4 py-3 text-[14px] font-medium text-ink shadow-[var(--shadow-soft)] backdrop-blur transition hover:bg-white"
-          >
-            Paytm Ops console <ExternalLink className="size-4 text-ink-3" />
-          </Link>
-          <Link
-            href="/d"
-            target="_blank"
-            className="flex items-center justify-between rounded-2xl bg-white/70 px-4 py-3 text-[14px] font-medium text-ink shadow-[var(--shadow-soft)] backdrop-blur transition hover:bg-white"
-          >
-            Distributor screen <ExternalLink className="size-4 text-ink-3" />
-          </Link>
-        </div>
+        <button
+          onClick={() => setMerchantView("desktop")}
+          className="mt-8 flex w-full items-center justify-between rounded-2xl bg-white/70 px-4 py-3 text-[14px] font-medium text-ink shadow-[var(--shadow-soft)] backdrop-blur transition hover:bg-white dark:bg-surface/70 dark:hover:bg-surface"
+        >
+          <span className={hi ? "lang-hi" : undefined}>{hi ? "डेस्कटॉप व्यू" : "Desktop view"}</span>
+          <Monitor className="size-4 text-ink-3" aria-hidden />
+        </button>
         {mocks && <p className="mt-6 inline-flex rounded-full bg-white/70 px-3 py-1 text-[12px] font-medium text-ink-2">Running on mock data</p>}
       </aside>
+
+      {/* md..lg: the aside is hidden, so offer the switch as a floating pill */}
+      <button
+        onClick={() => setMerchantView("desktop")}
+        className="glass absolute right-5 top-5 z-20 hidden h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-ink shadow-[var(--shadow-soft)] hairline transition hover:text-ink-2 md:inline-flex lg:hidden"
+      >
+        <Monitor className="size-3.5" aria-hidden />
+        <span className={hi ? "lang-hi" : undefined}>{hi ? "डेस्कटॉप व्यू" : "Desktop view"}</span>
+      </button>
 
       <div className="relative z-10 md:shrink-0">
         <div

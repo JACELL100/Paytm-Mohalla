@@ -14,6 +14,7 @@ import { Waveform } from "@/components/merchant/Waveform";
 import { ConfirmCard } from "@/components/merchant/ConfirmCard";
 import { toast } from "@/components/ui/Toaster";
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
+import { useMerchantLayout } from "@/lib/merchant-view";
 import type { Health, Lang, PendingAction, Pool } from "@/lib/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -38,6 +39,7 @@ let seq = 0;
 
 export default function TalkPage() {
   const { lang, t } = useLang();
+  const desktop = useMerchantLayout() === "desktop";
   const health = useQuery<Health>("health", api.health, { staleMs: 60000 });
   const [msgs, setMsgs] = useState<Msg[]>(() => [{ id: ++seq, role: "assistant", text: "", lang: "hi" }]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -64,8 +66,11 @@ export default function TalkPage() {
 
   useEffect(() => {
     // Scroll only the phone scroller (never ancestors), and only while this page is mounted.
+    // Desktop website view has no #m-scroll: the window scrolls (skip the first render so the page opens at the top).
+    if (!listRef.current) return;
     const sc = document.getElementById("m-scroll");
-    if (sc && listRef.current) sc.scrollTo({ top: sc.scrollHeight, behavior: msgs.length > 1 ? "smooth" : "auto" });
+    if (sc) sc.scrollTo({ top: sc.scrollHeight, behavior: msgs.length > 1 ? "smooth" : "auto" });
+    else if (msgs.length > 1 || thinking || interim) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
   }, [msgs, thinking, interim]);
 
   useEffect(
@@ -265,20 +270,118 @@ export default function TalkPage() {
 
   const intro = lang === "hi" ? "नमस्ते रमेश जी! मैं आपका Mohalla साथी हूँ। Pool, बचत या credit — कुछ भी पूछिए।" : "Namaste Ramesh ji! I'm your Mohalla Saathi. Ask me about pools, savings or credit.";
 
+  const composer = (
+    <div
+      className={
+        desktop
+          ? "sticky bottom-0 z-30 bg-[linear-gradient(180deg,transparent,var(--bg)_22%)] pb-5 pt-6"
+          : "pointer-events-auto mx-3 rounded-[28px] bg-[linear-gradient(180deg,transparent,var(--bg)_22%)] px-1 pt-6"
+      }
+    >
+      <div className={desktop ? "mb-3 flex flex-wrap gap-2" : "no-scrollbar -mx-1 mb-3 flex gap-2 overflow-x-auto px-1"}>
+        {chips.map((c) => (
+          <motion.button
+            key={c}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => void send({ text: c })}
+            className="h-9 shrink-0 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink-2 hairline shadow-[var(--shadow-soft)] transition hover:text-ink"
+          >
+            {c}
+          </motion.button>
+        ))}
+      </div>
+      <div className="glass flex items-center gap-3 rounded-[26px] p-2 pl-3 hairline shadow-[var(--shadow-lift)]">
+        <div className="relative flex-1">
+          <AnimatePresence mode="wait">
+            {listening ? (
+              <motion.div key="wave" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex h-14 flex-col justify-center">
+                <Waveform analyser={analyser} active className="h-8 w-full" />
+                <p className="mt-0.5 truncate text-[12px] text-ink-2">{interim || t("listening")}</p>
+              </motion.div>
+            ) : (
+              <motion.form
+                key="input"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const v = input;
+                  setInput("");
+                  void send({ text: v });
+                }}
+                className="flex h-14 items-center gap-2"
+              >
+                <label className="sr-only" htmlFor="saathi-input">
+                  {t("type_message")}
+                </label>
+                <input
+                  id="saathi-input"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={thinking ? t("thinking") : t("type_message")}
+                  className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
+                />
+                {input.trim() && (
+                  <motion.button initial={{ scale: 0.6 }} animate={{ scale: 1 }} type="submit" aria-label="Send" className="grid size-9 place-items-center rounded-full bg-navy text-white">
+                    <ArrowUp className="size-4" />
+                  </motion.button>
+                )}
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </div>
+        <div className="relative">
+          {listening && (
+            <>
+              <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/40" />
+              <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/30 [animation-delay:0.8s]" />
+            </>
+          )}
+          <motion.button
+            onPointerDown={onDown}
+            onPointerUp={onUp}
+            onPointerLeave={() => listening && !media.current.toggle && void stopListening()}
+            onContextMenu={(e) => e.preventDefault()}
+            animate={{ scale: listening ? 1.12 : 1 }}
+            whileTap={{ scale: 0.94 }}
+            transition={{ type: "spring", stiffness: 500, damping: 24 }}
+            aria-label={listening ? t("listening") : t("hold_to_talk")}
+            aria-pressed={listening}
+            className={cn(
+              "relative grid size-[60px] touch-none select-none place-items-center rounded-full text-white transition-colors",
+              listening ? "bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] shadow-[0_10px_30px_-6px_rgba(0,186,242,0.9)]" : "bg-[linear-gradient(135deg,#0A3D85,#002E6E)] shadow-[0_10px_24px_-8px_rgba(0,46,110,0.8)]",
+            )}
+          >
+            <Mic className="size-6" />
+          </motion.button>
+        </div>
+      </div>
+      <p className="mt-2 text-center text-[11.5px] text-ink-3">
+        {listening ? (toggleMode ? (lang === "hi" ? "रोकने के लिए फिर टैप करें" : "Tap again to stop") : lang === "hi" ? "छोड़ें तो भेज दूँगा" : "Release to send") : t("hold_to_talk")}
+      </p>
+    </div>
+  );
+
   return (
-    <div className="flex min-h-full flex-col">
+    <div className={desktop ? "mx-auto flex w-full max-w-[720px] flex-col" : "flex min-h-full flex-col"}>
       <MHeader
         title={t("saathi")}
         subtitle={<span className="inline-flex items-center gap-1"><Sparkles className="size-3" /> AI · हिंदी / Hinglish</span>}
         right={
-          <>
+          desktop ? (
+            // The desktop top bar already has the language toggle.
             <CallMeButton variant="icon" />
-            <LangToggle />
-          </>
+          ) : (
+            <>
+              <CallMeButton variant="icon" />
+              <LangToggle />
+            </>
+          )
         }
       />
 
-      <div className="flex-1 space-y-3 px-4 pb-[200px]">
+      <div className={desktop ? "min-h-[45vh] flex-1 space-y-3 pb-4" : "flex-1 space-y-3 px-4 pb-[200px]"}>
         <LiveCallCard className="mb-1" />
         <AnimatePresence initial={false}>
           {msgs.map((m, i) => (
@@ -340,95 +443,17 @@ export default function TalkPage() {
         <div ref={listRef} />
       </div>
 
-      {/* composer (pinned in the phone overlay layer) */}
-      <OverlayPortal>
-      <div className="pointer-events-none absolute inset-x-0 bottom-[84px] z-30 md:bottom-[92px]">
-        <div className="pointer-events-auto mx-3 rounded-[28px] bg-[linear-gradient(180deg,transparent,var(--bg)_22%)] px-1 pt-6">
-          <div className="no-scrollbar -mx-1 mb-3 flex gap-2 overflow-x-auto px-1">
-            {chips.map((c) => (
-              <motion.button
-                key={c}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => void send({ text: c })}
-                className="h-9 shrink-0 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink-2 hairline shadow-[var(--shadow-soft)] transition hover:text-ink"
-              >
-                {c}
-              </motion.button>
-            ))}
-          </div>
-          <div className="glass flex items-center gap-3 rounded-[26px] p-2 pl-3 hairline shadow-[var(--shadow-lift)]">
-            <div className="relative flex-1">
-              <AnimatePresence mode="wait">
-                {listening ? (
-                  <motion.div key="wave" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex h-14 flex-col justify-center">
-                    <Waveform analyser={analyser} active className="h-8 w-full" />
-                    <p className="mt-0.5 truncate text-[12px] text-ink-2">{interim || t("listening")}</p>
-                  </motion.div>
-                ) : (
-                  <motion.form
-                    key="input"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const v = input;
-                      setInput("");
-                      void send({ text: v });
-                    }}
-                    className="flex h-14 items-center gap-2"
-                  >
-                    <label className="sr-only" htmlFor="saathi-input">
-                      {t("type_message")}
-                    </label>
-                    <input
-                      id="saathi-input"
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      placeholder={thinking ? t("thinking") : t("type_message")}
-                      className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
-                    />
-                    {input.trim() && (
-                      <motion.button initial={{ scale: 0.6 }} animate={{ scale: 1 }} type="submit" aria-label="Send" className="grid size-9 place-items-center rounded-full bg-navy text-white">
-                        <ArrowUp className="size-4" />
-                      </motion.button>
-                    )}
-                  </motion.form>
-                )}
-              </AnimatePresence>
-            </div>
-            <div className="relative">
-              {listening && (
-                <>
-                  <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/40" />
-                  <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/30 [animation-delay:0.8s]" />
-                </>
-              )}
-              <motion.button
-                onPointerDown={onDown}
-                onPointerUp={onUp}
-                onPointerLeave={() => listening && !media.current.toggle && void stopListening()}
-                onContextMenu={(e) => e.preventDefault()}
-                animate={{ scale: listening ? 1.12 : 1 }}
-                whileTap={{ scale: 0.94 }}
-                transition={{ type: "spring", stiffness: 500, damping: 24 }}
-                aria-label={listening ? t("listening") : t("hold_to_talk")}
-                aria-pressed={listening}
-                className={cn(
-                  "relative grid size-[60px] touch-none select-none place-items-center rounded-full text-white transition-colors",
-                  listening ? "bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] shadow-[0_10px_30px_-6px_rgba(0,186,242,0.9)]" : "bg-[linear-gradient(135deg,#0A3D85,#002E6E)] shadow-[0_10px_24px_-8px_rgba(0,46,110,0.8)]",
-                )}
-              >
-                <Mic className="size-6" />
-              </motion.button>
-            </div>
-          </div>
-          <p className="mt-2 text-center text-[11.5px] text-ink-3">
-            {listening ? (toggleMode ? (lang === "hi" ? "रोकने के लिए फिर टैप करें" : "Tap again to stop") : lang === "hi" ? "छोड़ें तो भेज दूँगा" : "Release to send") : t("hold_to_talk")}
-          </p>
-        </div>
-      </div>
-      </OverlayPortal>
+      {desktop ? (
+        // Desktop: the composer sits inline under the chat and sticks to the bottom of the window.
+        composer
+      ) : (
+        <>
+          {/* composer (pinned in the phone overlay layer) */}
+          <OverlayPortal>
+            <div className="pointer-events-none absolute inset-x-0 bottom-[84px] z-30 md:bottom-[92px]">{composer}</div>
+          </OverlayPortal>
+        </>
+      )}
     </div>
   );
 }

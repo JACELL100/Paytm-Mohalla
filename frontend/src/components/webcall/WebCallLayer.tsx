@@ -9,6 +9,7 @@ import { fmtDur, ISSUE_KIND, PURPOSE, useCall, useWallClock } from "@/components
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
+import { useMerchantLayout } from "@/lib/merchant-view";
 import type { Call, IssueKind, Lang } from "@/lib/types";
 import { startRingtone } from "@/lib/webcall/client";
 import {
@@ -101,7 +102,8 @@ export function WebCallLayer() {
 /* ---------------------------------------------------------------- shared backdrop */
 
 function Backdrop({ children, tone = "brand" }: { children: React.ReactNode; tone?: "brand" | "ok" }) {
-  return (
+  const desktop = useMerchantLayout() === "desktop";
+  const screen = (
     <motion.div
       role="dialog"
       aria-modal="true"
@@ -109,11 +111,28 @@ function Backdrop({ children, tone = "brand" }: { children: React.ReactNode; ton
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 24, transition: { duration: 0.22 } }}
       transition={{ type: "spring", stiffness: 260, damping: 30 }}
-      className="absolute inset-0 z-[80] flex flex-col overflow-hidden bg-[linear-gradient(165deg,#0A3D85_0%,#002E6E_55%,#001B44_100%)] text-white"
+      className={cn(
+        "flex flex-col overflow-hidden bg-[linear-gradient(165deg,#0A3D85_0%,#002E6E_55%,#001B44_100%)] text-white",
+        desktop
+          ? "relative h-[min(780px,calc(100dvh-48px))] w-[400px] max-w-full rounded-[36px] shadow-[0_50px_120px_-30px_rgba(0,20,60,0.7)] ring-1 ring-white/10"
+          : "absolute inset-0 z-[80]",
+      )}
     >
       <div aria-hidden className={cn("absolute -right-24 -top-24 size-72 rounded-full blur-3xl transition-colors duration-700", tone === "ok" ? "bg-[#2fd176]/20" : "bg-[#22C6FF]/25")} />
       <div aria-hidden className="absolute -bottom-28 -left-20 size-72 rounded-full bg-[#22C6FF]/10 blur-3xl" />
       <div className="relative flex min-h-0 flex-1 flex-col px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(3.25rem,env(safe-area-inset-top))]">{children}</div>
+    </motion.div>
+  );
+  if (!desktop) return screen;
+  // Desktop website layout: the call screen floats as a phone-sized card over a dimmed viewport.
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.22 } }}
+      className="fixed inset-0 z-[80] grid place-items-center bg-[#020611]/55 p-6 backdrop-blur-md"
+    >
+      {screen}
     </motion.div>
   );
 }

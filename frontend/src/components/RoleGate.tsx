@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { clearDevToken, getToken, homeFor } from "@/lib/auth";
-import { useQuery } from "@/lib/query";
+import { clearQueries, useQuery } from "@/lib/query";
 import type { MeResponse, Role } from "@/lib/types";
 
 const MeCtx = createContext<MeResponse | null>(null);
@@ -36,6 +36,7 @@ export function RoleGate({ role, children, fallback }: { role: Role; children: R
   useEffect(() => {
     if (me.error instanceof ApiError && me.error.status === 401) {
       clearDevToken(role);
+      clearQueries(); // else the cached 401 sends us straight back to /login after /login signs us in again
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     }
     if (me.data) {

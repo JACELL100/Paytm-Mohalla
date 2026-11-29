@@ -44,9 +44,10 @@ type Pt = { lat: number; lng: number };
 
 function useGeolocate(onFound: (p: Pt) => void) {
   const [busy, setBusy] = useState(false);
-  const locate = useCallback(() => {
+  /** `auto`: the silent first attempt when the map opens. On failure it shows no error toast, only the map hint. */
+  const locate = useCallback((auto = false) => {
     if (!("geolocation" in navigator)) {
-      toast("Location isn't available here", { body: "Tap the map to drop a pin instead.", tone: "error" });
+      if (!auto) toast("Location isn't available here", { body: "Tap the map to drop a pin instead.", tone: "error" });
       return;
     }
     setBusy(true);
@@ -57,6 +58,7 @@ function useGeolocate(onFound: (p: Pt) => void) {
       },
       (err) => {
         setBusy(false);
+        if (auto) return;
         toast(err.code === err.PERMISSION_DENIED ? "Location permission denied" : "Couldn't get your location", {
           body: "Tap the map to drop a pin on your shop instead.",
           tone: "error",
@@ -282,6 +284,16 @@ function MerchantFlow({
   }, []);
   const { locate, busy: locating } = useGeolocate(drop);
 
+  // Opening the map step: try the device location once, so the pin starts on the shop. The owner can then drag it,
+  // tap elsewhere on the map, or press "मेरी लोकेशन" again. If permission is refused they just tap the map.
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (step === 2 && !pin && !autoTried.current) {
+      autoTried.current = true;
+      locate(true);
+    }
+  }, [step, pin, locate]);
+
   const phoneOk = phone.trim() === "" || isValidIndianMobile(phone);
   const can1 = shop.trim().length >= 2 && ownerName.trim().length >= 2 && !!cat;
   const can2 = !!pin;
@@ -339,14 +351,14 @@ function MerchantFlow({
 
       {step === 2 && (
         <motion.div key="m2" {...slide}>
-          <StepTitle hi="दुकान कहाँ है?" en="Where is your shop?" sub="Pools are formed between shops in the same neighbourhood. Use your location or tap the map on your shop." />
+          <StepTitle hi="दुकान कहाँ है?" en="Where is your shop?" sub="Pools are formed between shops in the same neighbourhood. We start from your current location; drag the pin or tap the map to put it exactly on your shop." />
           <div className="relative mt-6 h-[360px] overflow-hidden rounded-[24px] hairline shadow-[var(--shadow-soft)] sm:h-[420px]">
             <MapPicker center={pin ?? options.default_center ?? FALLBACK_CENTER} pin={pin} onPick={drop} zoom={16} />
             <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex justify-between gap-2">
               <span className="glass pointer-events-auto rounded-full px-3 py-1.5 text-[12.5px] font-medium text-ink-2 hairline">
-                {pin ? "Pin dropped · drag the map to adjust, tap to move" : "Tap the map on your shop"}
+                {pin ? "Drag the pin or tap the map to adjust" : locating ? "Finding your location…" : "Tap the map on your shop"}
               </span>
-              <Button size="sm" variant="primary" className="pointer-events-auto" onClick={locate} loading={locating}>
+              <Button size="sm" variant="primary" className="pointer-events-auto" onClick={() => locate()} loading={locating}>
                 {!locating && <Crosshair className="size-3.5" />} मेरी लोकेशन
               </Button>
             </div>
@@ -572,7 +584,7 @@ function DistributorFlow({
                 {loadingCells && <Loader2 className="size-3.5 animate-spin" />}
                 {selected.size} {selected.size === 1 ? "cell" : "cells"} · {shops} Mohalla {shops === 1 ? "shop" : "shops"} today
               </span>
-              <Button size="sm" className="pointer-events-auto" onClick={locate} loading={locating}>
+              <Button size="sm" className="pointer-events-auto" onClick={() => locate()} loading={locating}>
                 {!locating && <Crosshair className="size-3.5" />} My location
               </Button>
             </div>
