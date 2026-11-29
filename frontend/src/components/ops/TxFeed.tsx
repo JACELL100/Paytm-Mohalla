@@ -29,7 +29,7 @@ function StatusDot({ s }: { s: TxRef["status"] }) {
 
 export function TxFeed({ txs, now }: { txs: TxRef[] | undefined; now: number }) {
   return (
-    <div className="flex h-full flex-col rounded-3xl bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
+    <div className="surface-card flex h-full flex-col p-5">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[15px] font-semibold tracking-[-0.01em] text-ink">On-chain activity</p>
@@ -37,7 +37,7 @@ export function TxFeed({ txs, now }: { txs: TxRef[] | undefined; now: number }) 
         </div>
         <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-ok">
           <span className="relative flex size-1.5">
-            <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-60" />
+            <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-40 [animation-duration:2s]" />
             <span className="relative size-1.5 rounded-full bg-ok" />
           </span>
           Live

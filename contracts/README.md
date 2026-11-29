@@ -3,6 +3,7 @@
 | Contract | What it does |
 |---|---|
 | `src/MockINR.sol` | tINR, a test rupee token (2 decimals, amounts in paise) with ERC-2612 `permit`, so merchants never need ETH. |
+| `src/DeliveryLedger.sol` | Delivery receipts: distributor-signed `IssueVoucher` + shop-signed `DeliveryDecision` (EIP-712, operator-relayed), with an operator-attested wallet -> (merchantId, shop name) registry so decisions are attributable. No phone numbers or personal names on-chain. Sepolia: `0xDe44AD211e5b3E2e8E34B5A7cd3499Fdd1fB2Bbc` (Sourcify-verified). |
 | `src/MohallaPools.sol` | All-or-nothing group-buy escrow. Merchants commit with an EIP-712 signature, the pool turns **Funded** at its target or **Failed** after its deadline (full refund), and each merchant's money goes to the supplier (minus the Paytm fee) only when that merchant signs delivery. |
 
 ## Setup
@@ -10,12 +11,12 @@
 # Python (deploy + smoke test, uses web3.py)
 uv venv .venv && uv pip install -p .venv -r requirements.txt
 # Foundry (tests only)
-forge install OpenZeppelin/openzeppelin-contracts --no-git   # if lib/ is missing
+forge install OpenZeppelin/openzeppelin-contracts foundry-rs/forge-std --no-git   # if lib/ is missing
 ```
 
 ## Test
 ```bash
-forge test        # 15 tests incl. a fuzz test of the fee maths
+forge test        # 49 tests (15 MohallaPools incl. fee-maths fuzz, 34 DeliveryLedger)
 ```
 
 ## Deploy with web3.py

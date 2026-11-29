@@ -40,11 +40,11 @@ export function Problem() {
         alt=""
         role="presentation"
         loading="lazy"
-        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-left opacity-80"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-left opacity-100"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(247,249,252,0.12)_0%,rgba(247,249,252,0.82)_46%,rgba(247,249,252,0.97)_74%)] max-lg:bg-[linear-gradient(180deg,rgba(247,249,252,0.35)_0%,rgba(247,249,252,0.92)_45%,rgba(247,249,252,0.98)_100%)]"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,transparent_0%,rgba(247,249,252,0.16)_36%,rgba(247,249,252,0.82)_62%,rgba(247,249,252,0.95)_100%)] max-lg:bg-[linear-gradient(180deg,transparent_0%,rgba(247,249,252,0.78)_48%,rgba(247,249,252,0.96)_100%)]"
       />
       <div
         aria-hidden="true"

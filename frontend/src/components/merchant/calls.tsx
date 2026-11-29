@@ -6,7 +6,8 @@ import { ChevronRight, Phone, PhoneCall, PhoneOff, ShieldCheck, X } from "lucide
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/primitives";
+import { Card, Skeleton } from "@/components/ui/primitives";
+import { SectionHeader, SPRING } from "@/components/merchant/bits";
 import { toast } from "@/components/ui/Toaster";
 import { CallAvatar, CallResult, CallTimeline, OutcomeCard, Transcript } from "@/components/calls/bits";
 import { agentThinking, callSeconds, fmtDur, fmtTime, isActive, ISSUE_KIND, PURPOSE, useCall, useCallsList, useWallClock } from "@/components/calls/meta";
@@ -22,8 +23,8 @@ const T = {
   settings_title: { hi: "फ़ोन और कॉल", en: "Phone & calls" },
   mobile: { hi: "मोबाइल नंबर", en: "Mobile number" },
   bad_number: { hi: "10 अंकों का सही मोबाइल नंबर डालें", en: "Enter a valid 10-digit mobile number" },
-  consent_hi: { hi: "Mohalla Saathi (AI) मुझे ऑर्डर और डिलीवरी के बारे में कॉल कर सकता है", en: "Mohalla Saathi (AI) मुझे ऑर्डर और डिलीवरी के बारे में कॉल कर सकता है" },
-  consent_en: { hi: "Mohalla Saathi (AI) may call me about my orders and deliveries", en: "Mohalla Saathi (AI) may call me about my orders and deliveries" },
+  consent: { hi: "Mohalla Saathi (AI) मुझे ऑर्डर और डिलीवरी के बारे में कॉल कर सकता है", en: "Mohalla Saathi (AI) may call me about my orders and deliveries" },
+  consent_sub: { hi: "कभी भी बंद कर सकते हैं", en: "You can turn this off any time" },
   call_lang: { hi: "कॉल की भाषा", en: "Call language" },
   ai_note: {
     hi: "साथी हमेशा बताती है कि वह AI है, और कभी OTP या PIN नहीं माँगती।",
@@ -44,6 +45,9 @@ const T = {
   transcript: { hi: "बातचीत देखें", en: "View transcript" },
   hang_up: { hi: "काटें", en: "Hang up" },
   talk_on_phone: { hi: "साथी से फ़ोन पर बात करें", en: "Talk to Saathi on the phone" },
+  row_sub: { hi: "AI सहायक · हिंदी या English", en: "AI assistant · English or Hindi" },
+  add: { hi: "जोड़ें", en: "Add" },
+  saathi_ai: { hi: "साथी · AI", en: "Saathi · AI" },
   talk_on_phone_sub: { hi: "फ़ोन पर कॉल लें, या ऐप में ही बात करें", en: "Get a phone call, or talk right here in the app" },
 } satisfies Record<string, { hi: string; en: string }>;
 
@@ -173,11 +177,11 @@ function SettingsForm({ initial, onSaved, forCall }: { initial: Contact | undefi
         role="switch"
         aria-checked={consent}
         onClick={() => setConsent((v) => !v)}
-        className="flex w-full items-start gap-3 rounded-2xl bg-surface-2 p-4 text-left"
+        className="flex w-full items-start gap-3 rounded-2xl bg-surface-2 p-4 text-left transition-colors hover:bg-surface-3/70"
       >
         <span className="min-w-0 flex-1">
-          <span className={cn("block text-[14.5px] font-medium leading-snug text-ink", lang === "hi" && "lang-hi")}>{lang === "hi" ? T.consent_hi.hi : T.consent_en.en}</span>
-          <span className={cn("mt-1 block text-[12.5px] leading-snug text-ink-3", lang !== "hi" && "lang-hi")}>{lang === "hi" ? T.consent_en.en : T.consent_hi.hi}</span>
+          <span className={cn("block text-[14.5px] font-medium leading-snug text-ink", lang === "hi" && "lang-hi")}>{T.consent[lang]}</span>
+          <span className={cn("mt-1 block text-[12.5px] leading-snug text-ink-3", lang === "hi" && "lang-hi")}>{T.consent_sub[lang]}</span>
         </span>
         <span className={cn("relative mt-0.5 h-[30px] w-[50px] shrink-0 rounded-full transition-colors duration-300", consent ? "bg-ok" : "bg-surface-3")}>
           <motion.span
@@ -195,7 +199,7 @@ function SettingsForm({ initial, onSaved, forCall }: { initial: Contact | undefi
           {(["hi", "en"] as const).map((l) => (
             <button key={l} type="button" role="radio" aria-checked={callLang === l} onClick={() => setCallLang(l)} className={cn("relative z-10 w-[84px] rounded-full transition-colors", callLang === l ? "text-ink" : "text-ink-3")}>
               {callLang === l && <motion.span layoutId="call-lang-pill" className="absolute inset-0 -z-10 rounded-full bg-surface shadow-[var(--shadow-soft)]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
-              <span className={l === "hi" ? "lang-hi" : undefined}>{l === "hi" ? "हिन्दी" : "English"}</span>
+              <span className={l === "hi" && lang === "hi" ? "lang-hi" : undefined}>{l === "hi" ? (lang === "hi" ? "हिन्दी" : "Hindi") : "English"}</span>
             </button>
           ))}
         </div>
@@ -206,7 +210,7 @@ function SettingsForm({ initial, onSaved, forCall }: { initial: Contact | undefi
         {T.ai_note[lang]}
       </p>
 
-      <Button type="submit" size="xl" className="w-full" loading={busy}>
+      <Button type="submit" size="xl" className="w-full rounded-full" loading={busy}>
         {!busy && forCall && <Phone className="size-5" />}
         <span className={lang === "hi" ? "lang-hi" : undefined}>{forCall ? T.save_call[lang] : T.save[lang]}</span>
       </Button>
@@ -295,16 +299,18 @@ export function CallMeButton({ variant = "pill", className }: { variant?: "pill"
           <Phone className={cn("size-4", cm.busy && "animate-pulse")} />
         </motion.button>
       ) : variant === "hero" ? (
-        <Button size="xl" variant="success" className={cn("w-full", className)} loading={cm.busy} onClick={() => void cm.request()}>
+        <Button size="xl" variant="success" className={cn("w-full rounded-full", className)} loading={cm.busy} onClick={() => void cm.request()}>
           {!cm.busy && <PhoneCall className="size-5" />}
           <span className={lang === "hi" ? "lang-hi" : undefined}>{T.call_me[lang]}</span>
         </Button>
       ) : (
         <motion.button
-          whileTap={{ scale: 0.95 }}
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ type: "spring", stiffness: 500, damping: 30 }}
           onClick={() => void cm.request()}
           disabled={cm.busy}
-          className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ok px-4 text-[14px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(18,161,80,0.7)] disabled:opacity-60", className)}
+          className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ok px-3.5 text-[13.5px] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(18,161,80,0.7)] disabled:opacity-60", className)}
         >
           <Phone className={cn("size-4", cm.busy && "animate-pulse")} />
           <span className={lang === "hi" ? "lang-hi" : undefined}>{T.call_me[lang]}</span>
@@ -319,19 +325,21 @@ export function CallMeButton({ variant = "pill", className }: { variant?: "pill"
 export function CallMeRow() {
   const { lang } = useLang();
   return (
-    <div className="flex items-center gap-3 rounded-[24px] bg-surface p-3.5 hairline shadow-[var(--shadow-soft)]">
-      <Link href="/m/calls" className="flex min-w-0 flex-1 items-center gap-3">
+    <Card className="flex flex-wrap items-center gap-x-3 gap-y-3 p-4">
+      <Link href="/m/calls" className="flex min-w-0 flex-1 basis-[200px] items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-ok-soft text-ok">
-          <PhoneCall className="size-5" />
+          <PhoneCall className="size-[18px]" strokeWidth={1.9} />
         </span>
         <span className="min-w-0">
-          <span className={cn("block truncate text-[14.5px] font-semibold text-ink", lang === "hi" && "lang-hi")}>{T.talk_on_phone[lang]}</span>
-          <span className="block truncate text-[12px] text-ink-3">AI · हिंदी / English</span>
+          <span className={cn("block truncate text-[14.5px] font-semibold tracking-[-0.01em] text-ink", lang === "hi" && "lang-hi")}>{T.talk_on_phone[lang]}</span>
+          <span className={cn("block truncate text-[12.5px] text-ink-3", lang === "hi" && "lang-hi")}>{T.row_sub[lang]}</span>
         </span>
       </Link>
-      <CallSaathiButton variant="pill" />
-      <CallMeButton />
-    </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <CallSaathiButton variant="pill" />
+        <CallMeButton />
+      </div>
+    </Card>
   );
 }
 
@@ -352,10 +360,10 @@ export function LiveCallCard({ className }: { className?: string }) {
       {show && latest && (
         <motion.div
           key={latest.id}
-          initial={{ opacity: 0, y: -12, scale: 0.97, height: 0 }}
+          initial={{ opacity: 0, y: -8, scale: 0.98, height: 0 }}
           animate={{ opacity: 1, y: 0, scale: 1, height: "auto" }}
-          exit={{ opacity: 0, scale: 0.97, height: 0, transition: { duration: 0.25 } }}
-          transition={{ type: "spring", stiffness: 320, damping: 30 }}
+          exit={{ opacity: 0, scale: 0.98, height: 0, transition: { duration: 0.22 } }}
+          transition={SPRING}
           className={cn("overflow-hidden", className)}
         >
           <LiveCallInner
@@ -398,15 +406,17 @@ function LiveCallInner({ seed, onDismiss }: { seed: Call; onDismiss: () => void 
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[26px] p-4 hairline shadow-[var(--shadow-lift)] transition-colors duration-700",
-        c.status === "in_call" ? "bg-[linear-gradient(150deg,#ffffff_0%,#eafaf1_100%)] dark:bg-surface" : active ? "bg-[linear-gradient(150deg,#ffffff_0%,#eaf7ff_100%)] dark:bg-surface" : "bg-surface",
+        "relative overflow-hidden rounded-3xl bg-surface p-5 hairline shadow-[var(--shadow-lift)]",
       )}
     >
+      {active && (
+        <span aria-hidden className={cn("absolute inset-x-0 top-0 h-[3px] transition-colors duration-700", c.status === "in_call" ? "bg-ok" : "bg-brand")} />
+      )}
       <div className="flex items-center gap-3.5">
         <CallAvatar status={c.status} size={50} />
         <div className="min-w-0 flex-1">
           <p className={cn("truncate text-[12px] font-medium text-ink-3", lang === "hi" && "lang-hi")}>
-            {lang === "hi" ? "साथी · AI" : "Saathi · AI"} · {purposeLine(c, lang)}
+            {T.saathi_ai[lang]} · {purposeLine(c, lang)}
           </p>
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
@@ -415,7 +425,7 @@ function LiveCallInner({ seed, onDismiss }: { seed: Call; onDismiss: () => void 
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.22 }}
-              className={cn("truncate text-[16.5px] font-semibold tracking-[-0.015em] text-ink", lang === "hi" && "lang-hi")}
+              className={cn("truncate text-[16.5px] font-semibold tracking-[-0.02em] text-ink", lang === "hi" && "lang-hi")}
             >
               {((c.channel === "web" && WEB_LINE[c.status]) || LIVE_LINE[c.status])[lang]}
             </motion.p>
@@ -448,7 +458,7 @@ function LiveCallInner({ seed, onDismiss }: { seed: Call; onDismiss: () => void 
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="lang-hi mt-3.5 rounded-2xl bg-surface-2/80 px-3.5 py-2.5 text-[13px] leading-snug text-ink-2"
+            className={cn("mt-4 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[13px] leading-snug text-ink-2", lang === "hi" && "lang-hi")}
           >
             <span className="line-clamp-2">
               <span className="font-semibold text-ink">{last.role === "agent" ? (lang === "hi" ? "साथी: " : "Saathi: ") : lang === "hi" ? "आप: " : "You: "}</span>
@@ -466,8 +476,9 @@ function LiveCallInner({ seed, onDismiss }: { seed: Call; onDismiss: () => void 
       )}
 
       {(c.turns?.length ?? 0) > 0 && (
-        <button onClick={() => setOpen(true)} className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-brand-ink">
-          <span className={lang === "hi" ? "lang-hi" : undefined}>{T.transcript[lang]}</span> <ChevronRight className="size-4" />
+        <button onClick={() => setOpen(true)} className="group mt-3.5 inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand-ink">
+          <span className={lang === "hi" ? "lang-hi" : undefined}>{T.transcript[lang]}</span>
+          <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
         </button>
       )}
       <TranscriptSheet call={open ? c : null} onClose={() => setOpen(false)} />
@@ -512,7 +523,7 @@ function TranscriptBody({ seed }: { seed: Call }) {
         variant="phone"
         callerName={lang === "hi" ? "आप" : "You"}
         startAt={c.answered_at}
-        className="mt-4 max-h-[52vh] rounded-2xl bg-surface-2/60 p-3"
+        className="mt-5 max-h-[52vh] rounded-2xl bg-surface-2/60 p-3"
         empty={
           <p className={cn("py-10 text-center text-[13.5px] text-ink-3", lang === "hi" && "lang-hi")}>
             {q.data ? (lang === "hi" ? "कोई बातचीत दर्ज नहीं हुई" : "No conversation recorded") : "…"}
@@ -533,24 +544,27 @@ export function CallHistory() {
   const [open, setOpen] = useState<Call | null>(null);
   return (
     <section>
-      <h2 className={cn("mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3", lang === "hi" && "lang-hi")}>{T.history[lang]}</h2>
+      <SectionHeader title={<span className={lang === "hi" ? "lang-hi" : undefined}>{T.history[lang]}</span>} />
       {!calls.data ? (
         <div className="space-y-2.5">
           <Skeleton className="h-[68px]" />
           <Skeleton className="h-[68px]" />
         </div>
       ) : calls.data.length === 0 ? (
-        <div className="rounded-[24px] border border-dashed border-line-strong px-5 py-10 text-center">
-          <Phone className="mx-auto size-6 text-ink-3" />
-          <p className={cn("mt-2 text-[14px] text-ink-2", lang === "hi" && "lang-hi")}>{T.no_calls[lang]}</p>
-        </div>
+        <Card className="px-5 py-12 text-center">
+          <span className="mx-auto grid size-11 place-items-center rounded-2xl bg-surface-2 text-ink-3">
+            <Phone className="size-5" strokeWidth={1.75} />
+          </span>
+          <p className={cn("mt-3 text-[14px] font-medium text-ink-2", lang === "hi" && "lang-hi")}>{T.no_calls[lang]}</p>
+        </Card>
       ) : (
-        <ul className="overflow-hidden rounded-[24px] bg-surface hairline shadow-[var(--shadow-soft)]">
+        <Card className="overflow-hidden">
+          <ul>
           {calls.data.map((c, i) => {
             const secs = callSeconds(c, now);
             return (
-              <motion.li key={c.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="border-b border-line last:border-0">
-                <button onClick={() => setOpen(c)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-surface-2">
+              <motion.li key={c.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: Math.min(i, 10) * 0.035 }} className="border-b border-line last:border-0">
+                <button onClick={() => setOpen(c)} className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2/60 active:bg-surface-2">
                   <CallAvatar status={c.status} size={38} />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate text-[14.5px] font-medium text-ink", lang === "hi" && "lang-hi")}>{purposeLine(c, lang)}</span>
@@ -560,12 +574,13 @@ export function CallHistory() {
                     </span>
                   </span>
                   <CallResult call={c} lang={lang} />
-                  <ChevronRight className="size-4 shrink-0 text-ink-3" />
+                  <ChevronRight className="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" />
                 </button>
               </motion.li>
             );
           })}
-        </ul>
+          </ul>
+        </Card>
       )}
       <TranscriptSheet call={open} onClose={() => setOpen(null)} />
     </section>
@@ -581,26 +596,33 @@ export function PhoneSettingsRow() {
   const c = contact.data;
   return (
     <>
-      <button onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-[24px] bg-surface p-4 text-left hairline shadow-[var(--shadow-soft)] transition active:scale-[0.99]">
+      <motion.button
+        whileTap={{ scale: 0.99 }}
+        onClick={() => setOpen(true)}
+        className="group flex w-full items-center gap-3 rounded-3xl bg-surface p-4 text-left hairline shadow-[var(--shadow-soft)] transition-shadow hover:shadow-[var(--shadow-lift)]"
+      >
         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
-          <Phone className="size-5" />
+          <Phone className="size-[18px]" strokeWidth={1.9} />
         </span>
         <span className="min-w-0 flex-1">
           {!c ? (
             <Skeleton className="h-9 w-40" />
           ) : (
             <>
-              <span className={cn("block text-[15px] font-semibold tabular text-ink", !c.phone && "lang-hi")}>{c.phone ? `+91 ${formatIndian(c.phone)}` : T.no_number[lang]}</span>
+              <span className={cn("block text-[15px] font-semibold tracking-[-0.01em] tabular text-ink", !c.phone && lang === "hi" && "lang-hi")}>{c.phone ? `+91 ${formatIndian(c.phone)}` : T.no_number[lang]}</span>
               <span className={cn("mt-0.5 flex items-center gap-1.5 text-[12.5px]", c.consent ? "text-ok" : "text-ink-3", lang === "hi" && "lang-hi")}>
                 <span className={cn("size-1.5 rounded-full", c.consent ? "bg-ok" : "bg-ink-3")} />
                 {c.phone ? (c.consent ? T.consent_on[lang] : T.consent_off[lang]) : T.settings_title[lang]}
-                {c.phone && <span className="text-ink-3">· {c.lang === "hi" ? "हिन्दी" : "English"}</span>}
+                {c.phone && <span className="text-ink-3">· {c.lang === "hi" ? (lang === "hi" ? "हिन्दी" : "Hindi") : "English"}</span>}
               </span>
             </>
           )}
         </span>
-        <span className={cn("text-[13px] font-semibold text-brand-ink", lang === "hi" && "lang-hi")}>{c?.phone ? T.change[lang] : lang === "hi" ? "जोड़ें" : "Add"}</span>
-      </button>
+        <span className={cn("inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand-ink", lang === "hi" && "lang-hi")}>
+          {c?.phone ? T.change[lang] : T.add[lang]}
+          <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </motion.button>
       <CallSettingsSheet open={open} onClose={() => setOpen(false)} onSaved={() => setOpen(false)} />
     </>
   );

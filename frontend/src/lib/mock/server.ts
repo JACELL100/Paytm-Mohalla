@@ -24,6 +24,7 @@ import type {
 import { CallError, ensureCalls, NOT_MINE, routeCalls, type CallsState } from "./calls";
 import { LIVE_NOT_MINE, routeLive, routeLivePublic, type LiveCtx } from "./live";
 import { DATA_NOT_MINE, decorateData, routeData } from "./data";
+import { DELIVERY_NOT_MINE, routeDelivery } from "./delivery";
 
 export class MockError extends Error {
   constructor(public status: number, public detail: string) {
@@ -513,6 +514,10 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
       { text: "Weather data by Open-Meteo.com", url: "https://open-meteo.com/", licence: "CC BY 4.0", used_for: "rain and temperature effects in sales and forecasts" },
       { text: "Holiday dates: holidays (Python package)", url: "https://github.com/vacanza/holidays", licence: "MIT", used_for: "festival calendar" },
     ];
+
+  /* delivery QR (on-chain) — see ./delivery.ts (GET /verify/{hash} is public) */
+  const deliveryResult = routeDelivery(liveCtx);
+  if (deliveryResult !== DELIVERY_NOT_MINE) return deliveryResult;
 
   const me = profileFor(s, token);
   const liveResult = routeLive(liveCtx, me);

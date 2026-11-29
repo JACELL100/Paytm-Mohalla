@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parents[2]  # backend/
 REPO_ROOT = API_DIR.parent
+# backend/.env, unless MOHALLA_NO_DOTENV=1 (pytest sets it so the developer's live settings never leak into tests)
+ENV_FILE: str | None = None if os.environ.get("MOHALLA_NO_DOTENV") == "1" else str(API_DIR / ".env")
 
 ANVIL_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 ANVIL_MNEMONIC = "test test test test test test test test test test test junk"
@@ -16,7 +19,7 @@ ANVIL_MNEMONIC = "test test test test test test test test test test test junk"
 class Settings(BaseSettings):
     # only backend/.env is read (real environment variables win). The repo-root .env is deliberately NOT
     # loaded: it holds Supabase settings that would silently switch the zero-config dev mode to Postgres.
-    model_config = SettingsConfigDict(env_file=str(API_DIR / ".env"), env_file_encoding="utf-8", extra="ignore",
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore",
                                       populate_by_name=True)
 
     # database

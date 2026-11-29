@@ -37,11 +37,11 @@ export function Trustless() {
         alt=""
         role="presentation"
         loading="lazy"
-        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-right opacity-85"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-right opacity-100"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(247,249,252,0.98)_0%,rgba(247,249,252,0.92)_48%,rgba(247,249,252,0.22)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(247,249,252,0.96)_0%,rgba(247,249,252,0.9)_55%,rgba(247,249,252,0.35)_100%)]"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(247,249,252,0.94)_0%,rgba(247,249,252,0.78)_44%,rgba(247,249,252,0.08)_72%,transparent_100%)] max-lg:bg-[linear-gradient(180deg,rgba(247,249,252,0.94)_0%,rgba(247,249,252,0.82)_55%,rgba(247,249,252,0.22)_100%)]"
       />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-16 bg-gradient-to-b from-[#F7F9FC] to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-16 bg-gradient-to-t from-[#F7F9FC] to-transparent" />

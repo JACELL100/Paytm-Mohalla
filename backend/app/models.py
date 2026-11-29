@@ -479,3 +479,4 @@ class SupplySignal(Base):
 
 # real-data tables (sales uploads, test top-ups, Paytm webhook) live in their own module
 from . import models_data  # noqa: E402,F401
+from . import models_delivery  # noqa: E402,F401  (delivery vouchers + on-chain identities)

@@ -2,31 +2,37 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BarChart3, Plus, ReceiptText } from "lucide-react";
+import { motion } from "motion/react";
+import { BarChart3, ChevronRight, Plus, ReceiptText } from "lucide-react";
 import { useLang } from "@/lib/i18n";
-import { cn } from "@/lib/format";
+import { SPRING } from "@/components/merchant/bits";
 import { TopupSheet } from "./TopupSheet";
 
-/** Home: "मेरी बिक्री" and "बिल स्कैन" entry points. */
+/** Home: "My sales" and "Scan bill" entry points. */
 export function RealDataRow() {
-  const { lang } = useLang();
-  const hi = lang === "hi";
+  const { tx } = useLang();
   const items = [
-    { href: "/m/sales", icon: BarChart3, title: hi ? "मेरी बिक्री" : "My sales", sub: hi ? "Paytm स्टेटमेंट अपलोड" : "Upload Paytm statement" },
-    { href: "/m/bill", icon: ReceiptText, title: hi ? "बिल स्कैन" : "Scan bill", sub: hi ? "स्टॉक अपडेट करें" : "Update your stock" },
+    { href: "/m/sales", icon: BarChart3, title: tx("My sales", "मेरी बिक्री"), sub: tx("Upload Paytm statement", "Paytm स्टेटमेंट अपलोड") },
+    { href: "/m/bill", icon: ReceiptText, title: tx("Scan bill", "बिल स्कैन"), sub: tx("Update your stock", "स्टॉक अपडेट करें") },
   ];
   return (
-    <div className="grid grid-cols-2 gap-2.5">
+    <div className="grid grid-cols-2 gap-3">
       {items.map(({ href, icon: Icon, title, sub }) => (
-        <Link key={href} href={href} className="flex items-center gap-2.5 rounded-[22px] bg-surface p-3.5 hairline shadow-[var(--shadow-soft)] transition active:scale-[0.98]">
-          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
-            <Icon className="size-5" />
-          </span>
-          <span className="min-w-0">
-            <span className={cn("block truncate text-[14px] font-semibold text-ink", hi && "lang-hi")}>{title}</span>
-            <span className={cn("block truncate text-[11.5px] text-ink-3", hi && "lang-hi")}>{sub}</span>
-          </span>
-        </Link>
+        <motion.div key={href} whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} transition={SPRING}>
+          <Link
+            href={href}
+            className="group flex h-full items-center gap-3 rounded-3xl bg-surface p-3.5 hairline shadow-[var(--shadow-soft)] transition-shadow hover:shadow-[var(--shadow-lift)]"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+              <Icon className="size-[18px]" strokeWidth={1.9} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-semibold tracking-[-0.01em] text-ink">{title}</span>
+              <span className="block truncate text-[12px] text-ink-3">{sub}</span>
+            </span>
+            <ChevronRight className="hidden size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden />
+          </Link>
+        </motion.div>
       ))}
     </div>
   );
@@ -34,16 +40,18 @@ export function RealDataRow() {
 
 /** Wallet row action: add test money (opens the clearly labelled top-up sheet). */
 export function TopupButton() {
-  const { lang } = useLang();
+  const { tx } = useLang();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
+      <motion.button
+        whileTap={{ scale: 0.96 }}
+        transition={SPRING}
         onClick={() => setOpen(true)}
-        className={cn("inline-flex h-9 items-center gap-1 rounded-full bg-surface-2 px-3 text-[12.5px] font-semibold text-ink transition active:scale-95", lang === "hi" && "lang-hi")}
+        className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-surface-3"
       >
-        <Plus className="size-3.5" /> {lang === "hi" ? "टेस्ट पैसे" : "Test money"}
-      </button>
+        <Plus className="size-3.5" aria-hidden /> {tx("Test money", "टेस्ट पैसे")}
+      </motion.button>
       <TopupSheet open={open} onClose={() => setOpen(false)} />
     </>
   );

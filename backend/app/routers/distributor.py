@@ -6,11 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core import clock
 from ..core.auth import CurrentUser, distributor_or_ops
 from ..core.db import get_session
 from ..models import Delivery, Pool, PoolCommitment
-from ..services import cache, pools, qr
+from ..services import cache, pools
 from ..services.live import real_pools
 
 router = APIRouter(prefix="/d", tags=["distributor"])
@@ -61,21 +60,21 @@ async def orders(user: CurrentUser = Depends(distributor_or_ops), session: Async
 @router.get("/deliveries/{pool_id}/{merchant_id}/qr")
 async def delivery_qr(pool_id: str, merchant_id: str, user: CurrentUser = Depends(distributor_or_ops),
                       session: AsyncSession = Depends(get_session)):
-    pid, mid = _uuid(pool_id), _uuid(merchant_id)
-    row = (await session.execute(select(Pool.distributor_id, Delivery).outerjoin(
-        Delivery, (Delivery.pool_id == Pool.id) & (Delivery.merchant_id == mid)).where(Pool.id == pid, real_pools()))).first() \
-        if pid and mid else None
-    if row is None:
-        raise HTTPException(404, "Pool not found")
-    dist_id, d = row
-    if user.role == "distributor" and user.distributor and dist_id != user.distributor.id:
-        raise HTTPException(403, "Not your pool")
-    if not d:
-        raise HTTPException(404, "No delivery for this shop in this pool (is the pool funded?)")
-    if d.status != "pending":
-        raise HTTPException(409, f"Delivery already {d.status}")
-    payload, exp = qr.make(str(pid), str(d.merchant_id), d.qr_nonce)
-    return {"qr_payload": payload, "expires_at": clock.iso(exp)}
+    """Demo (simulated) pools: the old HMAC QR, unchanged. Live pools: the shop's active on-chain voucher
+    (services/delivery.py), `qr_payload` = its /v/<hash> URL."""
+    from ..services import delivery as dsvc
+
+    try:
+        p = await dsvc.pool_for(session, user, pool_id)
+        if p.is_simulated:
+            return await dsvc.legacy_qr(session, user, pool_id, merchant_id)
+        v = await dsvc.issue(session, user, pool_id, merchant_id)
+    except dsvc.VoucherError as e:
+        raise HTTPException(e.status, e.message) from e
+    vd = await dsvc.one(session, v)
+    await session.commit()
+    return {"qr_payload": vd["qr_url"], "expires_at": vd["expires_at"], "voucher_hash": vd["voucher_hash"],
+            "qr_url": vd["qr_url"], "voucher": vd}
 
 
 @router.get("/summary")

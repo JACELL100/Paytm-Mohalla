@@ -5,6 +5,7 @@ import L from "leaflet";
 import { useMemo, useState } from "react";
 import { MapContainer, Marker, Polygon, TileLayer, Tooltip, ZoomControl } from "react-leaflet";
 import { inr } from "@/lib/format";
+import { stripEmoji } from "@/lib/icons";
 import type { OpsHex, Pool } from "@/lib/types";
 
 /** Sequential ramp: deep navy → electric blue → ice cyan. */
@@ -43,7 +44,7 @@ function pinIcon(p: Pool) {
     iconAnchor: [22, 22],
     html: `<div style="position:relative;width:44px;height:44px;display:grid;place-items:center">
       ${pulse ? `<span class="animate-pulse-ring" style="position:absolute;inset:8px;border-radius:9999px;background:${color};opacity:.5"></span>` : ""}
-      <span style="position:relative;display:grid;place-items:center;width:30px;height:30px;border-radius:9999px;background:${color};box-shadow:0 0 0 3px rgba(255,255,255,.92),0 8px 20px -6px ${color};font-size:15px;line-height:1">${p.sku.emoji}</span>
+      <span style="position:relative;display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;background:${color};box-shadow:0 0 0 3px rgba(255,255,255,.95),0 6px 14px -6px ${color}"><span style="width:7px;height:7px;border-radius:9999px;background:#fff"></span></span>
     </div>`,
   });
 }
@@ -117,7 +118,7 @@ export default function HexMapInner({ hexes, pools, dark }: { hexes: OpsHex[]; p
           <Tooltip className="mohalla-tip" direction="top" offset={[0, -18]}>
             <div className="min-w-[170px]">
               <div className="font-semibold">
-                {p.sku.emoji} {p.sku.name}
+                {stripEmoji(p.sku.name)}
               </div>
               <div className="mt-0.5 text-ink-2 capitalize">
                 {p.status} · {p.committed_cases}/{p.target_cases} cases · {p.member_count} shops

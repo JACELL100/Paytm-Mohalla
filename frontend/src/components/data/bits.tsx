@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BadgeCheck, FlaskConical, Sparkles } from "lucide-react";
+import { BadgeCheck, FlaskConical, Users } from "lucide-react";
 import { cn, fmtDay, inr } from "@/lib/format";
 import type { Lang } from "@/lib/types";
 import type { ForecastBasis } from "@/lib/data-types";
@@ -11,15 +11,15 @@ export const BASIS_LABEL: Record<ForecastBasis, { hi: string; en: string }> = {
   estimate: { hi: "अनुमान", en: "Estimate" },
 };
 
-/** "आपकी बिक्री पर आधारित" (own sales) vs "अनुमान" (similar shops). */
+/** "Based on your sales" (own sales) vs "Estimate" (similar shops nearby). */
 export function BasisChip({ basis, lang, className }: { basis?: ForecastBasis; lang: Lang; className?: string }) {
   if (!basis) return null;
   const own = basis === "your_sales";
-  const Icon = own ? BadgeCheck : Sparkles;
+  const Icon = own ? BadgeCheck : Users;
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight",
+        "inline-flex h-6 max-w-full items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium leading-none tracking-[-0.005em]",
         own ? "bg-ok-soft text-ok" : "bg-surface-2 text-ink-2",
         lang === "hi" && "lang-hi",
         className,
@@ -39,7 +39,7 @@ export function TestMoneyNote({ lang, className }: { lang: Lang; className?: str
     <p
       role="note"
       className={cn(
-        "flex items-center gap-2 rounded-2xl bg-warn-soft px-3 py-2 text-[12.5px] font-semibold text-warn",
+        "flex items-center gap-2 rounded-2xl bg-warn-soft px-3.5 py-2.5 text-[12.5px] font-medium text-warn",
         lang === "hi" && "lang-hi",
         className,
       )}
@@ -77,18 +77,11 @@ export function SalesBars({
   const cur = hover != null ? days[hover] : null;
   return (
     <div className="relative">
-      <div className="mb-1 flex h-9 items-end justify-between text-[12px] text-ink-3">
-        {cur ? (
-          <p>
-            <span className="text-ink-2">{fmtDay(cur.day)}</span>{" "}
-            <b className="tabular text-[15px] font-semibold text-ink">{inr(cur.amount_paise)}</b>
-          </p>
-        ) : (
-          <p className={cn(lang === "hi" && "lang-hi")}>
-            {lang === "hi" ? "रोज़ का औसत" : "Daily average"}{" "}
-            <b className="tabular text-[15px] font-semibold text-ink">{inr(avg)}</b>
-          </p>
-        )}
+      <div className="mb-2 flex h-11 items-end text-[12.5px] text-ink-3" aria-live="polite">
+        <p className="flex flex-col">
+          <span className={cn("transition-colors", cur && "text-ink-2")}>{cur ? fmtDay(cur.day) : lang === "hi" ? "रोज़ का औसत" : "Daily average"}</span>
+          <b className="tabular text-[20px] font-semibold leading-tight tracking-[-0.025em] text-ink">{inr(cur ? cur.amount_paise : avg)}</b>
+        </p>
       </div>
       <svg
         viewBox={`0 0 ${W} ${H + 16}`}
@@ -115,8 +108,9 @@ export function SalesBars({
             <path
               key={d.day}
               d={`M${x0},${H} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + bw - r} Q${x0 + bw},${top} ${x0 + bw},${top + r} V${H} Z`}
-              fill={hover === i ? "#0A84D6" : "#22C6FF"}
-              opacity={hover == null || hover === i ? 1 : 0.55}
+              fill={hover === i ? "var(--brand-ink)" : "var(--brand)"}
+              opacity={hover == null || hover === i ? 0.95 : 0.4}
+              style={{ transition: "opacity 160ms ease, fill 160ms ease" }}
             />
           );
         })}

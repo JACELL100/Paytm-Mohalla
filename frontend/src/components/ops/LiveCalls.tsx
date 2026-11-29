@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, AudioLines, Headphones, Phone, PhoneOff, PhoneOutgoing, Radio, Sparkles } from "lucide-react";
+import { ArrowLeft, AudioLines, Headphones, MessageSquareText, Phone, PhoneOff, PhoneOutgoing, Radio } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/primitives";
@@ -92,19 +92,19 @@ export function LiveCalls({ focus, setFocus, onPlace }: { focus: CallFocus | nul
   const showBackToLive = !!live && !!focusCall && focusCall.id !== live.id;
 
   return (
-    <section id="live-calls" aria-label="Live calls" className="scroll-mt-24 overflow-hidden rounded-3xl bg-surface hairline shadow-[var(--shadow-soft)]">
+    <section id="live-calls" aria-label="Live calls" className="surface-card scroll-mt-24 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4 pt-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-9 place-items-center rounded-xl bg-brand-soft text-brand-ink">
+          <span className="grid size-9 place-items-center rounded-[12px] bg-brand-soft text-brand-ink">
             <Headphones className="size-[18px]" />
           </span>
           <div>
             <p className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">
               Live calls
               {live && live.status !== "queued" && (
-                <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-danger-soft px-2 text-[10.5px] font-bold uppercase tracking-[0.08em] text-danger">
+                <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-danger-soft px-2 text-[11.5px] font-semibold text-danger">
                   <span className="relative flex size-1.5">
-                    <span className="absolute inset-0 animate-ping rounded-full bg-danger opacity-70" />
+                    <span className="absolute inset-0 animate-ping rounded-full bg-danger opacity-50 [animation-duration:2s]" />
                     <span className="relative size-1.5 rounded-full bg-danger" />
                   </span>
                   Live
@@ -129,8 +129,8 @@ export function LiveCalls({ focus, setFocus, onPlace }: { focus: CallFocus | nul
 
       {!calls ? (
         <div className="grid gap-4 px-6 pb-6 lg:grid-cols-2">
-          <Skeleton className="h-[420px] rounded-3xl" />
-          <Skeleton className="h-[420px] rounded-3xl" />
+          <Skeleton className="h-[420px] rounded-[22px]" />
+          <Skeleton className="h-[420px] rounded-[22px]" />
         </div>
       ) : !focusCall ? (
         <EmptyStage onPlace={onPlace} />
@@ -155,7 +155,7 @@ export function LiveCalls({ focus, setFocus, onPlace }: { focus: CallFocus | nul
 
 function EmptyStage({ onPlace }: { onPlace: () => void }) {
   return (
-    <div className="mx-6 mb-6 flex flex-col items-center rounded-3xl border border-dashed border-line-strong px-6 py-14 text-center">
+    <div className="mx-6 mb-6 flex flex-col items-center rounded-[22px] bg-surface-2/50 px-6 py-14 text-center hairline">
       <span className="grid size-16 place-items-center rounded-full bg-brand-soft text-brand-ink">
         <Radio className="size-7" />
       </span>
@@ -214,7 +214,7 @@ function Stage({ seed }: { seed: Call }) {
   return (
     <div className="grid gap-4 px-6 pb-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* stage */}
-      <div className="relative flex flex-col overflow-hidden rounded-3xl bg-surface-2/50 p-6 hairline">
+      <div className="relative flex flex-col overflow-hidden rounded-[22px] bg-surface-2/50 p-6 hairline">
         <div aria-hidden className={cn("pointer-events-none absolute inset-0 transition-opacity duration-700", glow)} />
         <div className="relative flex flex-wrap items-center gap-2">
           <StatusPill status={c.status} />
@@ -239,7 +239,7 @@ function Stage({ seed }: { seed: Call }) {
 
         <div className="relative mt-6 flex items-end justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">
+            <p className="eyebrow">
               {c.status === "in_call" ? "On the line" : active ? "Status" : c.duration_seconds != null ? "Duration" : "Result"}
             </p>
             <AnimatePresence mode="wait" initial={false}>
@@ -289,10 +289,10 @@ function Stage({ seed }: { seed: Call }) {
       </div>
 
       {/* transcript */}
-      <div className="flex min-h-[460px] flex-col rounded-3xl bg-surface-2/30 hairline">
+      <div className="flex min-h-[460px] flex-col rounded-[22px] bg-surface-2/30 hairline">
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <p className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
-            <Sparkles className="size-4 text-brand-ink" /> {active ? "Live transcript" : "Transcript"}
+            <MessageSquareText className="size-4 text-ink-3" /> {active ? "Live transcript" : "Transcript"}
           </p>
           <span className="flex items-center gap-2 text-[12px] text-ink-3">
             {thinking && (
@@ -360,13 +360,13 @@ function RecentCalls({ calls, focusId, onPick }: { calls: Call[]; focusId: strin
   return (
     <div className="border-t border-line">
       <div className="flex items-center justify-between px-6 pb-2 pt-4">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">Recent calls</p>
+        <p className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Recent calls</p>
         <span className="text-[12px] text-ink-3 tabular">{calls.length} shown</span>
       </div>
       <div className="overflow-x-auto pb-2">
         <table className="w-full min-w-[860px] text-left">
           <thead>
-            <tr className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-ink-3">
+            <tr className="text-[12px] font-medium text-ink-3">
               <th className="pb-2 pl-6 pr-3 font-medium">Status</th>
               <th className="px-3 pb-2 font-medium">Shop</th>
               <th className="px-3 pb-2 font-medium">Purpose</th>

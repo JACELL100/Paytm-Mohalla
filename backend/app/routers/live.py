@@ -135,6 +135,9 @@ async def onboard_merchant(body: MerchantOnboarding, user: CurrentUser = Depends
     p.role, p.merchant_id, p.distributor_id, p.lang = "merchant", m.id, None, m.lang
     if not p.display_name:
         p.display_name = m.owner_name
+    from ..services import delivery  # on-chain identity: wallet -> (merchant id, shop name); never phone/owner
+
+    await delivery.register_on_onboarding(session, m)
     await session.commit()
     cache.invalidate_static()
     cache.invalidate_claimed()

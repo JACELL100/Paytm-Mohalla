@@ -99,7 +99,7 @@ function Header() {
             <Logo size={28} />
           </Link>
           <span className="hidden h-5 w-px bg-line-strong lg:block" />
-          <span className="hidden max-w-[220px] truncate text-[14px] font-medium text-ink lg:inline">{me?.merchant?.name ?? me?.profile.display_name}</span>
+          <span className="hidden max-w-[220px] truncate text-[14px] font-medium tracking-[-0.01em] text-ink lg:inline">{me?.merchant?.name ?? me?.profile.display_name}</span>
           <Badge tone="brand" className={cn("hidden xl:inline-flex", hi && "lang-hi")}>
             {DT.merchant[lang]}
           </Badge>
@@ -107,7 +107,7 @@ function Header() {
         <Nav />
         <div className="flex shrink-0 items-center gap-2">
           <LangToggle />
-          <Button variant="secondary" size="sm" onClick={() => setMerchantView("phone")} title={hi ? "फ़ोन जैसा दिखाएँ" : "Show the app in a phone frame"}>
+          <Button variant="secondary" size="sm" onClick={() => setMerchantView("phone")} title={lang === "hi" ? "फ़ोन जैसा दिखाएँ" : "Show the app in a phone frame"}>
             <Smartphone className="size-3.5" aria-hidden />
             <span className={hi ? "lang-hi" : undefined}>{DT.phone_view[lang]}</span>
           </Button>
@@ -145,12 +145,12 @@ export function DesktopShell({ children }: { children: React.ReactNode }) {
           src="/art/app-light-bg.webp"
           alt=""
           role="presentation"
-          className="h-full w-full object-cover opacity-45 dark:opacity-10"
+          className="h-full w-full object-cover object-left opacity-85 dark:opacity-15"
         />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(245,246,248,0.72)_0%,rgba(245,246,248,0.94)_55%,var(--bg)_100%)] dark:bg-[linear-gradient(180deg,rgba(2,6,18,0.88)_0%,var(--bg)_65%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(245,246,248,0.28)_0%,rgba(245,246,248,0.52)_48%,rgba(245,246,248,0.72)_100%)] dark:bg-[linear-gradient(180deg,rgba(2,6,18,0.88)_0%,var(--bg)_65%)]" />
       </div>
       <Header />
-      <main className="mx-auto max-w-[1240px] px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-[1240px] px-6 pb-20 pt-10">{children}</main>
       {/* full-viewport layer for OverlayPortal sheets/docks */}
       <div id="m-overlay" className="pointer-events-none fixed inset-0 z-[70]" />
       <WebCallLayer />
@@ -170,16 +170,16 @@ export function DesktopLoading() {
           <Skeleton className="h-8 w-40 rounded-full" />
         </div>
       </header>
-      <main className="mx-auto max-w-[1240px] px-6 py-8">
-        <Skeleton className="h-9 w-72" />
-        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <main className="mx-auto max-w-[1240px] px-6 pb-20 pt-10">
+        <Skeleton className="h-10 w-80" />
+        <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-[118px] rounded-3xl" />
+            <Skeleton key={i} className="h-[138px] rounded-[22px]" />
           ))}
         </div>
-        <div className="mt-6 grid grid-cols-12 gap-6">
-          <Skeleton className="col-span-12 h-72 rounded-3xl lg:col-span-8" />
-          <Skeleton className="col-span-12 h-72 rounded-3xl lg:col-span-4" />
+        <div className="mt-10 grid grid-cols-12 gap-6">
+          <Skeleton className="col-span-12 h-72 rounded-[22px] lg:col-span-8" />
+          <Skeleton className="col-span-12 h-72 rounded-[22px] lg:col-span-4" />
         </div>
       </main>
     </div>

@@ -1,22 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   Crosshair,
   LayoutDashboard,
   Loader2,
   MapPin,
   Phone,
-  Plus,
   ShieldCheck,
   Store,
   Truck,
   Wallet,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
@@ -24,60 +23,93 @@ import { liveApi } from "@/lib/live";
 import { homeFor } from "@/lib/auth";
 import { clearQueries, useQuery } from "@/lib/query";
 import { cn } from "@/lib/format";
+import { useLang } from "@/lib/i18n";
+import { productIcon, shopIcon } from "@/lib/icons";
 import { formatIndian, indianDigits, isValidIndianMobile, toE164 } from "@/lib/phone";
 import { Logo } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/primitives";
+import { LangToggle } from "@/components/ui/LangToggle";
+import { Segmented, Skeleton } from "@/components/ui/primitives";
+import { spring } from "@/components/ui/motion";
 import { Toaster, toast } from "@/components/ui/Toaster";
 import { MapPicker } from "./MapPicker";
 import type { Lang, MeResponse, Role } from "@/lib/types";
 import type { Cell, GeoPincode, OnboardingOptions, ShopCategoryId } from "@/lib/live-types";
 
-const ease = [0.16, 1, 0.3, 1] as const;
 const slide = {
-  initial: { opacity: 0, x: 16 },
-  animate: { opacity: 1, x: 0, transition: { duration: 0.4, ease } },
-  exit: { opacity: 0, x: -16, transition: { duration: 0.2 } },
+  initial: { opacity: 0, y: 10 },
+  animate: { opacity: 1, y: 0, transition: spring },
+  exit: { opacity: 0, y: -6, transition: { duration: 0.16 } },
 };
 const WALLET_RE = /^0x[0-9a-fA-F]{40}$/;
 const FALLBACK_CENTER = { lat: 19.1136, lng: 72.8797 };
+const PIN_RE = /^[1-9][0-9]{5}$/;
 
 type Pt = { lat: number; lng: number };
 
-const PIN_RE = /^[1-9][0-9]{5}$/;
-/** Every 6-digit PIN in a typed or pasted string ("400059, 400072" → both). */
-const pinsIn = (text: string) => [...new Set((text.match(/\d{6}/g) ?? []).filter((p) => PIN_RE.test(p)))];
-
 function useGeolocate(onFound: (p: Pt) => void) {
+  const { tx } = useLang();
   const [busy, setBusy] = useState(false);
   /** `auto`: the silent first attempt when the map opens. On failure it shows no error toast, only the map hint. */
-  const locate = useCallback((auto = false) => {
-    if (!("geolocation" in navigator)) {
-      if (!auto) toast("Location isn't available here", { body: "Tap the map to drop a pin instead.", tone: "error" });
-      return;
-    }
-    setBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setBusy(false);
-        onFound({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-      },
-      (err) => {
-        setBusy(false);
-        if (auto) return;
-        toast(err.code === err.PERMISSION_DENIED ? "Location permission denied" : "Couldn't get your location", {
-          body: "Tap the map to drop a pin on your shop instead.",
-          tone: "error",
-        });
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
-  }, [onFound]);
+  const locate = useCallback(
+    (auto = false) => {
+      if (!("geolocation" in navigator)) {
+        if (!auto)
+          toast(tx("Location isn't available here", "यहाँ लोकेशन उपलब्ध नहीं है"), {
+            body: tx("Tap the map to drop a pin instead.", "नक्शे पर टैप करके pin लगाएँ।"),
+            tone: "error",
+          });
+        return;
+      }
+      setBusy(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setBusy(false);
+          // Laptops have no GPS: browsers fall back to Wi-Fi or IP location, which can be another city entirely
+          // (ISPs often route Mumbai traffic via Bengaluru). Trust the fix only as far as its reported accuracy.
+          const acc = pos.coords.accuracy; // metres
+          const km = Math.round(acc / 1000);
+          if (acc > 50_000 || (auto && acc > 2_000)) {
+            if (!auto)
+              toast(tx("Your browser couldn't find you precisely", "ब्राउज़र आपकी सही लोकेशन नहीं ढूँढ पाया"), {
+                body: tx(
+                  `Its guess was off by about ${km} km. Tap the map on your shop instead (a phone with GPS works best).`,
+                  `उसका अनुमान लगभग ${km} km गलत था। नक्शे पर अपनी दुकान पर टैप करें (GPS वाला फ़ोन सबसे सही रहता है)।`,
+                ),
+                tone: "error",
+              });
+            return;
+          }
+          onFound({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          if (acc > 2_000)
+            toast(tx(`Approximate location (±${km} km)`, `अनुमानित लोकेशन (±${km} km)`), {
+              body: tx("Drag the pin to your exact spot.", "pin खींचकर सही जगह पर रखें।"),
+            });
+        },
+        (err) => {
+          setBusy(false);
+          if (auto) return;
+          toast(
+            err.code === err.PERMISSION_DENIED
+              ? tx("Location permission denied", "लोकेशन की अनुमति नहीं मिली")
+              : tx("Couldn't get your location", "आपकी लोकेशन नहीं मिल पाई"),
+            {
+              body: tx("Tap the map to drop a pin on your shop instead.", "नक्शे पर अपनी दुकान पर टैप करके pin लगाएँ।"),
+              tone: "error",
+            },
+          );
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      );
+    },
+    [onFound, tx],
+  );
   return { locate, busy };
 }
 
 export function LiveOnboarding() {
   const router = useRouter();
+  const { tx } = useLang();
   const opts = useQuery<OnboardingOptions>("onb:options", liveApi.options, { staleMs: 60000 });
   const me = useQuery<MeResponse>("onb:me", api.me, { staleMs: 30000 });
   const [role, setRole] = useState<Role | null>(null);
@@ -99,7 +131,7 @@ export function LiveOnboarding() {
       router.replace(homeFor(res.profile.role));
     } catch (e) {
       setSaving(false);
-      toast("Couldn't finish setup", { body: errorMessage(e), tone: "error" });
+      toast(tx("Couldn't finish setup", "सेटअप पूरा नहीं हो पाया"), { body: errorMessage(e), tone: "error" });
     }
   };
 
@@ -113,42 +145,47 @@ export function LiveOnboarding() {
           src="/art/app-light-bg.webp"
           alt=""
           role="presentation"
-          className="h-full w-full object-cover opacity-55 dark:opacity-10"
+          className="h-full w-full object-cover object-left opacity-85 dark:opacity-15"
         />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(245,246,248,0.7)_0%,var(--bg)_85%)] dark:bg-[linear-gradient(180deg,rgba(2,6,18,0.88)_0%,var(--bg)_85%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(245,246,248,0.34)_0%,rgba(245,246,248,0.58)_55%,rgba(245,246,248,0.72)_100%)] dark:bg-[linear-gradient(180deg,rgba(2,6,18,0.88)_0%,var(--bg)_85%)]" />
       </div>
       <Toaster />
-      <header className="mx-auto flex max-w-3xl items-center justify-between px-5 py-6">
-        <Logo size={30} paytmPrefix />
-        {role && role !== "ops" && (
-          <div className="flex items-center gap-1.5" aria-label={`Step ${step + 1} of ${total}`}>
-            {Array.from({ length: total }, (_, i) => (
-              <motion.span
-                key={i}
-                className={cn("h-1.5 rounded-full", i <= step ? "bg-brand" : "bg-surface-3")}
-                animate={{ width: i === step ? 22 : 8 }}
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
-              />
-            ))}
+      <header className="glass-bar sticky top-0 z-[800]">
+        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-4 px-5">
+          <Logo size={30} paytmPrefix />
+          <div className="flex items-center gap-4">
+            {role && role !== "ops" && (
+              <div className="hidden items-center gap-1.5 sm:flex" aria-label={`Step ${step + 1} of ${total}`}>
+                {Array.from({ length: total }, (_, i) => (
+                  <motion.span
+                    key={i}
+                    className={cn("h-1.5 rounded-full transition-colors duration-300", i <= step ? "bg-navy dark:bg-brand" : "bg-surface-3")}
+                    animate={{ width: i === step ? 22 : 6 }}
+                    transition={spring}
+                  />
+                ))}
+              </div>
+            )}
+            <LangToggle />
           </div>
-        )}
+        </div>
       </header>
-      <div className="mx-auto max-w-3xl px-5 pb-36">
+      <div className="mx-auto max-w-3xl px-5 pb-40 pt-6 sm:pt-10">
         {!o ? (
           opts.error ? (
-            <div className="mt-10 rounded-[22px] bg-surface p-6 hairline">
-              <p className="text-[16px] font-semibold text-ink">Couldn&apos;t load sign-up</p>
+            <div className="surface-card mt-10 p-6">
+              <p className="text-[16px] font-semibold tracking-[-0.015em] text-ink">{tx("Couldn't load sign-up", "साइन-अप लोड नहीं हुआ")}</p>
               <p className="mt-1 text-[14px] text-ink-2">{errorMessage(opts.error)}</p>
               <Button className="mt-4" size="sm" onClick={() => void opts.refresh()}>
-                Try again
+                {tx("Try again", "फिर कोशिश करें")}
               </Button>
             </div>
           ) : (
             <div className="mt-6 space-y-3">
               <Skeleton className="h-12 w-80" />
               <div className="grid gap-3 sm:grid-cols-3">
-                <Skeleton className="h-44 rounded-[24px]" />
-                <Skeleton className="h-44 rounded-[24px]" />
+                <Skeleton className="h-44 rounded-[22px]" />
+                <Skeleton className="h-44 rounded-[22px]" />
               </div>
             </div>
           )
@@ -157,7 +194,9 @@ export function LiveOnboarding() {
             options={o}
             role={role}
             onPick={setRole}
-            onNext={() => (role === "ops" ? void finish(() => api.onboarding("ops"), "Welcome to Paytm Ops") : setStep(1))}
+            onNext={() =>
+              role === "ops" ? void finish(() => api.onboarding("ops"), tx("Welcome to Paytm Ops", "Paytm Ops में स्वागत है")) : setStep(1)
+            }
             saving={saving}
           />
         ) : role === "merchant" ? (
@@ -167,7 +206,7 @@ export function LiveOnboarding() {
             setStep={setStep}
             defaultOwner={me.data?.profile.display_name ?? ""}
             saving={saving}
-            onSubmit={(b) => finish(() => liveApi.onboardMerchant(b), "आपकी दुकान Mohalla पर है! · Your shop is live")}
+            onSubmit={(b) => finish(() => liveApi.onboardMerchant(b), tx("Your shop is live on Mohalla", "आपकी दुकान Mohalla पर है"))}
             onBackToRoles={() => setStep(0)}
           />
         ) : (
@@ -176,7 +215,7 @@ export function LiveOnboarding() {
             step={step}
             setStep={setStep}
             saving={saving}
-            onSubmit={(b) => finish(() => liveApi.onboardDistributor(b), "You're set up as a distributor")}
+            onSubmit={(b) => finish(() => liveApi.onboardDistributor(b), tx("You're set up as a distributor", "आप distributor के रूप में जुड़ गए"))}
             onBackToRoles={() => setStep(0)}
           />
         )}
@@ -200,44 +239,77 @@ function RolePick({
   onNext: () => void;
   saving: boolean;
 }) {
-  const roles: { role: Role; title: string; hi: string; body: string; icon: LucideIcon }[] = [
-    { role: "merchant", title: "I run a shop", hi: "मेरी दुकान है", body: "Join pools with nearby shops, save on every case, pay later with Pool Credit.", icon: Store },
-    { role: "distributor", title: "I'm a distributor", hi: "मैं distributor हूँ", body: "Publish schemes, start pools, get paid from escrow on delivery.", icon: Truck },
+  const { tx } = useLang();
+  const roles: { role: Role; title: string; body: string; icon: LucideIcon }[] = [
+    {
+      role: "merchant",
+      title: tx("I run a shop", "मेरी दुकान है"),
+      body: tx(
+        "Join pools with nearby shops, save on every case, pay later with Pool Credit.",
+        "पास की दुकानों के साथ pool में जुड़ें, हर पेटी पर बचत करें, Pool Credit से बाद में चुकाएँ।",
+      ),
+      icon: Store,
+    },
+    {
+      role: "distributor",
+      title: tx("I'm a distributor", "मैं distributor हूँ"),
+      body: tx("Publish schemes, start pools, get paid from escrow on delivery.", "स्कीम डालें, pool शुरू करें, डिलीवरी पर escrow से भुगतान पाएँ।"),
+      icon: Truck,
+    },
   ];
-  if (options.ops_allowed) roles.push({ role: "ops", title: "Paytm team", hi: "Paytm टीम", body: "See the live network, KPIs and calls.", icon: LayoutDashboard });
+  if (options.ops_allowed)
+    roles.push({
+      role: "ops",
+      title: tx("Paytm team", "Paytm टीम"),
+      body: tx("See the live network, KPIs and calls.", "लाइव नेटवर्क, KPI और कॉल देखें।"),
+      icon: LayoutDashboard,
+    });
   return (
     <motion.div key="roles" {...slide}>
-      <h1 className="mt-6 text-[34px] font-semibold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[44px]">
-        <span className="lang-hi block text-[22px] font-medium tracking-[-0.01em] text-ink-2 sm:text-[26px]">Mohalla में आपका स्वागत है</span>
-        How will you use Mohalla?
-      </h1>
-      <p className="mt-3 text-[15px] text-ink-2">One role per account. It takes about a minute.</p>
-      <div className={cn("mt-8 grid gap-3", roles.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
-        {roles.map((r) => {
+      <p className="eyebrow">{tx("Welcome to Mohalla", "Mohalla में आपका स्वागत है")}</p>
+      <h1 className="display mt-2 text-[34px] text-ink sm:text-[46px]">{tx("How will you use Mohalla?", "आप Mohalla कैसे इस्तेमाल करेंगे?")}</h1>
+      <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{tx("One role per account. It takes about a minute.", "हर अकाउंट का एक ही रोल। बस एक मिनट लगेगा।")}</p>
+      <div className={cn("mt-9 grid gap-3", roles.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+        {roles.map((r, i) => {
           const active = role === r.role;
           return (
             <motion.button
               key={r.role}
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.98 }}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...spring, delay: 0.06 + i * 0.05 }}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.985 }}
               onClick={() => onPick(r.role)}
               aria-pressed={active}
               className={cn(
-                "relative flex flex-col items-start rounded-[24px] bg-surface p-5 text-left hairline shadow-[var(--shadow-soft)] transition-shadow hover:shadow-[var(--shadow-lift)]",
-                active && "shadow-[0_0_0_2px_var(--brand),var(--shadow-lift)]",
+                "surface-card relative flex flex-col items-start p-5 text-left transition-shadow duration-300 hover:shadow-[inset_0_0_0_1px_var(--line),var(--shadow-lift)]",
+                active && "shadow-[inset_0_0_0_2px_var(--brand),var(--shadow-lift)] hover:shadow-[inset_0_0_0_2px_var(--brand),var(--shadow-lift)]",
               )}
             >
-              <span className={cn("grid size-11 place-items-center rounded-2xl transition-colors", active ? "bg-brand text-[#00213f]" : "bg-surface-2 text-ink-2")}>
-                <r.icon className="size-5" />
+              <span
+                className={cn(
+                  "grid size-11 place-items-center rounded-[14px] transition-colors duration-300",
+                  active ? "bg-navy text-white dark:bg-brand dark:text-[#00142e]" : "bg-surface-2 text-ink-2",
+                )}
+              >
+                <r.icon className="size-5" strokeWidth={1.8} />
               </span>
-              <span className="lang-hi mt-5 text-[17px] font-semibold tracking-[-0.01em] text-ink">{r.hi}</span>
-              <span className="text-[13px] text-ink-3">{r.title}</span>
-              <span className="mt-2 text-[13.5px] leading-snug text-ink-2">{r.body}</span>
-              {active && (
-                <motion.span layoutId="live-role-check" className="absolute right-4 top-4 grid size-6 place-items-center rounded-full bg-brand text-[#00213f]">
-                  <Check className="size-3.5" strokeWidth={3} />
-                </motion.span>
-              )}
+              <span className="mt-6 text-[17px] font-semibold tracking-[-0.02em] text-ink">{r.title}</span>
+              <span className="mt-1.5 text-[13.5px] leading-snug text-ink-2">{r.body}</span>
+              <AnimatePresence>
+                {active && (
+                  <motion.span
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.6, opacity: 0 }}
+                    transition={spring}
+                    className="absolute right-4 top-4 grid size-6 place-items-center rounded-full bg-brand text-[#00213f]"
+                  >
+                    <Check className="size-3.5" strokeWidth={3} />
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </motion.button>
           );
         })}
@@ -245,7 +317,7 @@ function RolePick({
       <Footer>
         <span />
         <Button size="lg" onClick={onNext} loading={saving} disabled={!role} className="min-w-40">
-          Continue
+          {tx("Continue", "आगे बढ़ें")} <ArrowRight className="size-4" />
         </Button>
       </Footer>
     </motion.div>
@@ -271,10 +343,12 @@ function MerchantFlow({
   onSubmit: (b: Parameters<typeof liveApi.onboardMerchant>[0]) => void;
   onBackToRoles: () => void;
 }) {
+  const { lang: siteLang, tx } = useLang();
   const [shop, setShop] = useState("");
   const [owner, setOwner] = useState<string | null>(null);
   const [cat, setCat] = useState<ShopCategoryId | null>(null);
-  const [lang, setLang] = useState<Lang>("hi");
+  // The shop's app & call language starts from the site language the visitor is using.
+  const [shopLang, setShopLang] = useState<Lang>(siteLang);
   const [pin, setPin] = useState<Pt | null>(null);
   const [area, setArea] = useState("");
   const [geo, setGeo] = useState<{ busy: boolean; source: "osm" | "none" | null; cell: string | null }>({ busy: false, source: null, cell: null });
@@ -285,10 +359,10 @@ function MerchantFlow({
   const pinInfo = pinDone?.info ?? null;
   const pinLookup = {
     busy: pinValid && !pinDone,
-    error: pincode.length === 6 && !pinValid ? "That isn't a valid pincode" : (pinDone?.error ?? null),
+    error: pincode.length === 6 && !pinValid ? tx("That isn't a valid pincode", "यह सही पिनकोड नहीं है") : (pinDone?.error ?? null),
   };
-  const autoArea = useRef(""); // the last area name we filled in (replaced on the next lookup unless edited)
-  const pinFromMap = useRef(false); // pincode came from the map spot: don't move the pin back to the PIN centre
+  const autoArea = useRef("");
+  const pinFromMap = useRef(false);
   const [phone, setPhone] = useState("");
   const [callOk, setCallOk] = useState(true);
   const [dataOk, setDataOk] = useState(false);
@@ -308,7 +382,6 @@ function MerchantFlow({
           autoArea.current = r.area_name;
         }
         if (r.postcode) {
-          // fill the pincode from the spot only when the shopkeeper hasn't typed one
           setPincode((cur) => {
             if (cur) return cur;
             pinFromMap.current = true;
@@ -340,7 +413,7 @@ function MerchantFlow({
         if (!alive) return;
         setPinRes({ code: pincode, info });
         if (!pinFromMap.current) {
-          seq.current++; // drop any reverse lookup still in flight
+          seq.current++;
           setPin({ lat: info.lat, lng: info.lng });
           setGeo({ busy: false, source: null, cell: null });
         }
@@ -358,7 +431,7 @@ function MerchantFlow({
 
   const phoneOk = phone.trim() === "" || isValidIndianMobile(phone);
   const can1 = shop.trim().length >= 2 && ownerName.trim().length >= 2 && !!cat;
-  const can2 = !!pin && PIN_RE.test(pincode);
+  const can2 = !!pin && (pincode.length === 0 || PIN_RE.test(pincode));
   const can3 = phoneOk && dataOk;
 
   const submit = () =>
@@ -366,11 +439,11 @@ function MerchantFlow({
       shop_name: shop.trim(),
       owner_name: ownerName.trim(),
       category: cat!,
-      lang,
+      lang: shopLang,
       lat: pin!.lat,
       lng: pin!.lng,
       area_name: area.trim() || undefined,
-      pincode,
+      ...(PIN_RE.test(pincode) ? { pincode } : {}),
       ...(phone.trim() ? { phone: toE164(phone), consent: callOk } : {}),
     });
 
@@ -378,35 +451,51 @@ function MerchantFlow({
     <AnimatePresence mode="wait">
       {step === 1 && (
         <motion.div key="m1" {...slide}>
-          <StepTitle hi="आपकी दुकान" en="Your shop" sub="This is how nearby shops and distributors will see you (shop names are never shown to other shops)." />
-          <div className="mt-7 grid gap-3 sm:grid-cols-2">
-            <TextField label="दुकान का नाम · Shop name" value={shop} onChange={setShop} placeholder="e.g. Sai Kirana Stores" autoFocus />
-            <TextField label="मालिक का नाम · Owner name" value={ownerName} onChange={setOwner} placeholder="e.g. Suresh Patil" />
+          <StepTitle
+            eyebrow={tx("Step 1 of 3", "चरण 1 / 3")}
+            title={tx("Your shop", "आपकी दुकान")}
+            sub={tx(
+              "This is how nearby shops and distributors will see you. Shop names are never shown to other shops.",
+              "पास की दुकानें और distributor आपको ऐसे देखेंगे। दुकान का नाम दूसरी दुकानों को कभी नहीं दिखता।",
+            )}
+          />
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <TextField label={tx("Shop name", "दुकान का नाम")} value={shop} onChange={setShop} placeholder={tx("e.g. Sai Kirana Stores", "जैसे साई किराना स्टोर्स")} autoFocus />
+            <TextField label={tx("Owner name", "मालिक का नाम")} value={ownerName} onChange={setOwner} placeholder={tx("e.g. Suresh Patil", "जैसे सुरेश पाटिल")} />
           </div>
-          <FieldLabel className="mt-6">दुकान का प्रकार · Shop type</FieldLabel>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <FieldLabel className="mt-8">{tx("Shop type", "दुकान का प्रकार")}</FieldLabel>
+          <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {options.shop_categories.map((c) => (
               <Chip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}>
-                <span className="text-[22px] leading-none">{c.emoji}</span>
-                <span className="min-w-0 text-left">
-                  <span className="lang-hi block truncate text-[14.5px] font-semibold text-ink">{c.label_hi}</span>
-                  <span className="block truncate text-[12px] text-ink-3">{c.label_en}</span>
+                <span
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-xl transition-colors duration-200",
+                    cat === c.id ? "bg-brand-soft text-brand-ink" : "bg-surface-2 text-ink-2",
+                  )}
+                  aria-hidden
+                >
+                  {createElement(shopIcon(c.id), { className: "size-[18px]", strokeWidth: 1.8 })}
                 </span>
+                <span className="min-w-0 truncate text-left text-[14.5px] font-medium tracking-[-0.01em] text-ink">{tx(c.label_en, c.label_hi)}</span>
               </Chip>
             ))}
           </div>
-          <FieldLabel className="mt-6">भाषा · Language for the app & calls</FieldLabel>
-          <div className="mt-2 grid max-w-sm grid-cols-2 gap-2">
-            {(["hi", "en"] as const).map((l) => (
-              <Chip key={l} active={lang === l} onClick={() => setLang(l)} className="justify-center">
-                <span className={cn("text-[15px] font-semibold text-ink", l === "hi" && "lang-hi")}>{l === "hi" ? "हिंदी" : "English"}</span>
-              </Chip>
-            ))}
-          </div>
+          <FieldLabel className="mt-8">{tx("Language for the app and calls", "ऐप और कॉल की भाषा")}</FieldLabel>
+          <Segmented<Lang>
+            className="mt-2.5"
+            layoutId="onb-shop-lang"
+            value={shopLang}
+            onChange={setShopLang}
+            ariaLabel={tx("Language for the app and calls", "ऐप और कॉल की भाषा")}
+            options={[
+              { value: "en", label: "English" },
+              { value: "hi", label: <span className="lang-hi">हिंदी</span> },
+            ]}
+          />
           <Footer>
-            <BackButton onClick={onBackToRoles}>Change role</BackButton>
+            <BackButton onClick={onBackToRoles}>{tx("Change role", "रोल बदलें")}</BackButton>
             <Button size="lg" onClick={() => setStep(2)} disabled={!can1} className="min-w-40">
-              आगे · Next
+              {tx("Next", "आगे")} <ArrowRight className="size-4" />
             </Button>
           </Footer>
         </motion.div>
@@ -414,7 +503,14 @@ function MerchantFlow({
 
       {step === 2 && (
         <motion.div key="m2" {...slide}>
-          <StepTitle hi="दुकान कहाँ है?" en="Where is your shop?" sub="Enter your shop's pincode — we find your area and put a pin there. Then drag the pin or tap the map on your shop to place it exactly. Pools are formed between shops in the same neighbourhood." />
+          <StepTitle
+            eyebrow={tx("Step 2 of 3", "चरण 2 / 3")}
+            title={tx("Where is your shop?", "दुकान कहाँ है?")}
+            sub={tx(
+              "Enter your shop's pincode or tap your location — then drag the pin or tap the map to place it exactly on your shop.",
+              "अपनी दुकान का पिनकोड डालें या लोकेशन टैप करें — फिर pin खींचकर ठीक दुकान पर रखें।",
+            )}
+          />
           <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,240px)_1fr] sm:items-start">
             <PincodeField value={pincode} onChange={(v) => { pinFromMap.current = false; setPincode(v); }} busy={pinLookup.busy} ok={!!pinInfo} error={pinLookup.error} autoFocus />
             <div className="min-h-12 sm:pt-7">
@@ -438,44 +534,57 @@ function MerchantFlow({
                   )}
                 </div>
               ) : (
-                <p className="text-[13px] text-ink-3">{pinLookup.busy ? "Finding your area…" : "Don't know it? Tap “मेरी लोकेशन” and we'll fill it in."}</p>
+                <p className="text-[13px] text-ink-3">{pinLookup.busy ? tx("Finding your area…", "इलाका ढूँढ रहे हैं…") : tx("Or tap “My location” / click on the map below.", "या नीचे “मेरी लोकेशन” दबाएँ / नक्शे पर टैप करें।")}</p>
               )}
             </div>
           </div>
-          <div className="relative mt-5 h-[340px] overflow-hidden rounded-[24px] hairline shadow-[var(--shadow-soft)] sm:h-[400px]">
+          <div className="relative mt-5 h-[360px] overflow-hidden rounded-[22px] shadow-[inset_0_0_0_1px_var(--line),var(--shadow-card)] sm:h-[440px]">
             <MapPicker center={pin ?? options.default_center ?? FALLBACK_CENTER} pin={pin} onPick={drop} zoom={pinInfo && !geo.cell ? 15 : 16} />
-            <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex justify-between gap-2">
-              <span className="glass pointer-events-auto rounded-full px-3 py-1.5 text-[12.5px] font-medium text-ink-2 hairline">
-                {!pin ? (locating ? "Finding your location…" : "Enter your pincode or tap the map on your shop") : geo.cell ? "Pin on your shop · drag or tap to move it" : "Pin at the pincode centre · drag or tap your shop to place it exactly"}
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">
+              <span className="glass pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-soft)]">
+                {locating && <Loader2 className="size-3.5 animate-spin" />}
+                {pin
+                  ? tx("Drag the pin or tap the map to adjust", "pin खींचें या नक्शे पर टैप करें")
+                  : locating
+                    ? tx("Finding your location…", "आपकी लोकेशन ढूँढ रहे हैं…")
+                    : tx("Tap the map on your shop", "नक्शे पर अपनी दुकान पर टैप करें")}
               </span>
               <Button size="sm" variant="primary" className="pointer-events-auto" onClick={() => locate()} loading={locating}>
-                {!locating && <Crosshair className="size-3.5" />} मेरी लोकेशन
+                {!locating && <Crosshair className="size-3.5" />} {tx("My location", "मेरी लोकेशन")}
               </Button>
             </div>
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <TextField
-              label="इलाका · Area name"
+              label={tx("Area name", "इलाका")}
               value={area}
               onChange={setArea}
-              placeholder={pin ? (geo.busy ? "Looking up the area…" : "e.g. Marol, Andheri East") : "Enter your pincode first"}
+              placeholder={
+                pin
+                  ? geo.busy
+                    ? tx("Looking up the area…", "इलाका ढूँढ रहे हैं…")
+                    : tx("e.g. Marol, Andheri East", "जैसे मरोल, अंधेरी ईस्ट")
+                  : tx("Drop a pin first", "पहले pin लगाएँ")
+              }
               icon={geo.busy ? Loader2 : MapPin}
               spin={geo.busy}
             />
             {pin && (
-              <p className="pb-3 text-[12px] text-ink-3 tabular">
+              <p className="pb-3.5 font-mono text-[11.5px] text-ink-3 tabular">
                 {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}
               </p>
             )}
           </div>
-          {pin && geo.source === "none" && !geo.busy && !area && (
-            <p className="mt-2 text-[12.5px] text-ink-3">Couldn&apos;t look up the area name — type it in (optional).</p>
+          {pin && geo.source === "none" && !geo.busy && (
+            <p className="mt-2 text-[12.5px] text-ink-3">{tx("Couldn't look up the area name. Type it in (optional).", "इलाके का नाम नहीं मिला। खुद लिखें (ज़रूरी नहीं)।")}</p>
           )}
-          {(pinInfo || geo.source === "osm") && <p className="mt-2 text-[12px] text-ink-3">Places from © OpenStreetMap contributors{pinInfo?.localities.length ? " and India Post" : ""}. Edit the area if it&apos;s not right.</p>}
+          {pin && geo.source === "osm" && (
+            <p className="mt-2 text-[12px] text-ink-3">{tx("Area from © OpenStreetMap contributors. Edit it if it's not right.", "इलाका © OpenStreetMap contributors से। गलत हो तो बदलें।")}</p>
+          )}
           <Footer>
-            <BackButton onClick={() => setStep(1)}>Back</BackButton>
+            <BackButton onClick={() => setStep(1)}>{tx("Back", "पीछे")}</BackButton>
             <Button size="lg" onClick={() => setStep(3)} disabled={!can2} className="min-w-40">
-              आगे · Next
+              {tx("Next", "आगे")} <ArrowRight className="size-4" />
             </Button>
           </Footer>
         </motion.div>
@@ -483,12 +592,24 @@ function MerchantFlow({
 
       {step === 3 && (
         <motion.div key="m3" {...slide}>
-          <StepTitle hi="फ़ोन और अनुमति" en="Phone & consent" sub="Mohalla Saathi (our AI assistant) can call you when a pool is closing, a delivery is coming, or a distributor is late." />
-          <div className="mt-7 max-w-md">
-            <FieldLabel>मोबाइल नंबर · Mobile number</FieldLabel>
-            <label className={cn("mt-2 flex h-14 items-center gap-3 rounded-2xl bg-surface px-4 hairline transition focus-within:shadow-[0_0_0_4px_var(--brand-soft)]", !phoneOk && "shadow-[0_0_0_2px_var(--danger)]")}>
+          <StepTitle
+            eyebrow={tx("Step 3 of 3", "चरण 3 / 3")}
+            title={tx("Phone and consent", "फ़ोन और अनुमति")}
+            sub={tx(
+              "Mohalla Saathi, our AI assistant, can call you when a pool is closing, a delivery is coming, or a distributor is late.",
+              "Mohalla साथी, हमारा AI सहायक, pool बंद होने, डिलीवरी आने या distributor के देर होने पर आपको कॉल कर सकता है।",
+            )}
+          />
+          <div className="mt-8 max-w-md">
+            <FieldLabel>{tx("Mobile number", "मोबाइल नंबर")}</FieldLabel>
+            <label
+              className={cn(
+                "mt-2 flex h-14 items-center gap-3 rounded-2xl bg-surface px-4 shadow-[inset_0_0_0_1px_var(--line-strong)] transition-shadow duration-200 focus-within:shadow-[inset_0_0_0_1px_var(--brand),0_0_0_4px_var(--brand-soft)]",
+                !phoneOk && "shadow-[inset_0_0_0_1.5px_var(--danger)]",
+              )}
+            >
               <Phone className="size-4 text-ink-3" aria-hidden />
-              <span className="text-[16px] font-medium text-ink-2">+91</span>
+              <span className="text-[16px] font-medium text-ink-2 tabular">+91</span>
               <input
                 inputMode="tel"
                 autoComplete="tel-national"
@@ -496,37 +617,49 @@ function MerchantFlow({
                 onChange={(e) => setPhone(indianDigits(e.target.value))}
                 placeholder="98765 43210"
                 className="h-full w-full bg-transparent text-[18px] tracking-[0.02em] text-ink outline-none tabular placeholder:text-ink-3"
-                aria-label="Mobile number"
+                aria-label={tx("Mobile number", "मोबाइल नंबर")}
               />
               {phone && isValidIndianMobile(phone) && <Check className="size-4 text-ok" strokeWidth={3} />}
             </label>
-            {!phoneOk && <p className="mt-1.5 text-[12.5px] text-danger">Enter a 10-digit Indian mobile number.</p>}
-            {!phone.trim() && <p className="mt-1.5 text-[12.5px] text-ink-3">Optional — you can add it later from the Phone screen.</p>}
+            {!phoneOk && <p className="mt-1.5 text-[12.5px] text-danger">{tx("Enter a 10-digit Indian mobile number.", "10 अंकों का भारतीय मोबाइल नंबर डालें।")}</p>}
+            {!phone.trim() && (
+              <p className="mt-1.5 text-[12.5px] text-ink-3">{tx("Optional. You can add it later from the Phone screen.", "ज़रूरी नहीं। बाद में Phone स्क्रीन से जोड़ सकते हैं।")}</p>
+            )}
           </div>
-          <div className="mt-6 grid gap-3">
+          <div className="mt-7 grid gap-3">
             <Consent
               checked={callOk && !!phone.trim()}
               disabled={!phone.trim()}
               onChange={setCallOk}
               icon={Phone}
-              hi="Mohalla साथी (AI) मुझे pool, delivery और किस्त के बारे में कॉल कर सकता है — सुबह 9 से रात 8 बजे तक।"
-              en="Mohalla Saathi, an AI assistant, may call me about pools, deliveries and repayments (9 am – 8 pm). It never asks for OTP, PIN or card details."
+              title={tx(
+                "Mohalla Saathi, an AI assistant, may call me about pools, deliveries and repayments (9 am to 8 pm).",
+                "Mohalla साथी (AI) मुझे pool, डिलीवरी और किस्त के बारे में कॉल कर सकता है — सुबह 9 से रात 8 बजे तक।",
+              )}
+              note={tx("It never asks for OTP, PIN or card details.", "यह कभी OTP, PIN या कार्ड की जानकारी नहीं माँगता।")}
             />
             <Consent
               checked={dataOk}
               onChange={setDataOk}
               icon={ShieldCheck}
-              hi="मेरी बिक्री का डेटा (जो मैं upload करूँ) सिर्फ़ मेरी माँग का अनुमान और Pool Credit तय करने में इस्तेमाल हो।"
-              en="My sales data (what I upload) may be used only to forecast my demand and decide Pool Credit. Other shops never see it."
+              title={tx(
+                "My sales data (what I upload) may be used only to forecast my demand and decide Pool Credit.",
+                "मेरी बिक्री का डेटा (जो मैं upload करूँ) सिर्फ़ मेरी माँग का अनुमान और Pool Credit तय करने में इस्तेमाल हो।",
+              )}
+              note={tx("Other shops never see it.", "दूसरी दुकानें इसे कभी नहीं देखतीं।")}
             />
           </div>
-          <p className="mt-5 flex items-center gap-2 text-[12.5px] text-ink-3">
-            <Wallet className="size-3.5" /> A Mohalla wallet is created for your shop automatically. It starts at ₹0 — Pool Credit can cover your first order.
+          <p className="mt-6 flex items-start gap-2 text-[12.5px] leading-relaxed text-ink-3">
+            <Wallet className="mt-0.5 size-3.5 shrink-0" />
+            {tx(
+              "A Mohalla wallet is created for your shop automatically. It starts at ₹0, and Pool Credit can cover your first order.",
+              "आपकी दुकान के लिए Mohalla wallet अपने-आप बनता है। यह ₹0 से शुरू होता है, और Pool Credit आपका पहला ऑर्डर कवर कर सकता है।",
+            )}
           </p>
           <Footer>
-            <BackButton onClick={() => setStep(2)}>Back</BackButton>
-            <Button size="lg" variant="brand" onClick={submit} loading={saving} disabled={!can3 || !can1 || !can2} className="min-w-44">
-              दुकान बनाएँ · Create shop
+            <BackButton onClick={() => setStep(2)}>{tx("Back", "पीछे")}</BackButton>
+            <Button size="lg" onClick={submit} loading={saving} disabled={!can3 || !can1 || !can2} className="min-w-44">
+              {tx("Create shop", "दुकान बनाएँ")}
             </Button>
           </Footer>
         </motion.div>
@@ -552,80 +685,43 @@ function DistributorFlow({
   onSubmit: (b: Parameters<typeof liveApi.onboardDistributor>[0]) => void;
   onBackToRoles: () => void;
 }) {
+  const { tx } = useLang();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [cats, setCats] = useState<Set<string>>(new Set());
   const [wallet, setWallet] = useState("");
-  const [pins, setPins] = useState<PinEntry[]>([]);
-  const [draft, setDraft] = useState("");
-  const [focus, setFocus] = useState<Pt | null>(null);
-  const [cov, setCov] = useState<{ key: string; cells: Cell[] }>({ key: "", cells: [] });
+  const [pin, setPin] = useState<Pt | null>(null);
+  const [radius, setRadius] = useState(3);
+  const [cells, setCells] = useState<Cell[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [loadingCells, setLoadingCells] = useState(false);
+  const { locate, busy: locating } = useGeolocate(setPin);
   const center = options.default_center ?? FALLBACK_CENTER;
-  const ready = useMemo(() => pins.filter((p) => p.info).map((p) => p.code), [pins]);
-  const readyKey = ready.join(",");
-  const cells = useMemo(() => (readyKey && cov.key === readyKey ? cov.cells : []), [cov, readyKey]);
-  const loadingCells = !!readyKey && cov.key !== readyKey;
-  const chosen = useMemo(() => cells.filter((c) => selected.has(c.h3)), [cells, selected]);
 
-  const addPins = useCallback((text: string) => {
-    const found = pinsIn(text);
-    if (!found.length) {
-      if (text.trim()) toast("Enter 6-digit pincodes", { body: "e.g. 400059 — add several with commas.", tone: "error" });
-      return;
-    }
-    setDraft("");
-    setPins((cur) => {
-      const have = new Set(cur.map((p) => p.code));
-      const fresh = found.filter((c) => !have.has(c)).slice(0, Math.max(0, 30 - cur.length));
-      fresh.forEach((code) =>
-        liveApi
-          .pincode(code)
-          .then((info) => {
-            setPins((ps) => ps.map((p) => (p.code === code ? { code, info } : p)));
-            setFocus({ lat: info.lat, lng: info.lng });
-          })
-          .catch((e) => setPins((ps) => ps.map((p) => (p.code === code ? { code, error: errorMessage(e) } : p)))),
-      );
-      return [...cur, ...fresh.map((code) => ({ code }))];
-    });
-  }, []);
-  const removePin = (code: string) => setPins((ps) => ps.filter((p) => p.code !== code));
-
-  // tap the map (or use my location) → add the pincode of that spot
-  const addSpot = useCallback(
-    (p: Pt) => {
-      liveApi
-        .reverse(p.lat, p.lng)
-        .then((r) => (r.postcode ? addPins(r.postcode) : toast("No pincode found here", { body: "Type the pincode instead.", tone: "error" })))
-        .catch((e) => toast("Couldn't look up this spot", { body: errorMessage(e), tone: "error" }));
-    },
-    [addPins],
-  );
-  const { locate, busy: locating } = useGeolocate(addSpot);
-
-  // coverage = the map cells over every pincode (everything selected; tap a hexagon to drop it)
+  // cells within the radius of the pin (debounced); everything selected by default
   useEffect(() => {
-    if (step !== 2 || !readyKey) return;
+    if (step !== 2) return;
+    const p = pin ?? center;
     let alive = true;
-    liveApi
-      .cellsForPincodes(readyKey.split(","))
-      .then((cs) => {
-        if (!alive) return;
-        setCov({ key: readyKey, cells: cs });
-        setSelected(new Set(cs.map((c) => c.h3)));
-      })
-      .catch((e) => {
-        if (!alive) return;
-        setCov({ key: readyKey, cells: [] });
-        toast("Couldn't load your coverage", { body: errorMessage(e), tone: "error" });
-      });
+    const id = setTimeout(() => {
+      setLoadingCells(true);
+      liveApi
+        .cellsAround(p.lat, p.lng, radius)
+        .then((cs) => {
+          if (!alive) return;
+          setCells(cs);
+          setSelected(new Set(cs.map((c) => c.h3)));
+        })
+        .catch((e) => alive && toast(tx("Couldn't load map cells", "नक्शे के cells लोड नहीं हुए"), { body: errorMessage(e), tone: "error" }))
+        .finally(() => alive && setLoadingCells(false));
+    }, 320);
     return () => {
       alive = false;
+      clearTimeout(id);
     };
-  }, [readyKey, step]);
+  }, [pin, radius, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shops = useMemo(() => chosen.reduce((a, c) => a + c.merchants, 0), [chosen]);
+  const shops = useMemo(() => cells.filter((c) => selected.has(c.h3)).reduce((a, c) => a + c.merchants, 0), [cells, selected]);
   const phoneOk = phone.trim() === "" || isValidIndianMobile(phone);
   const walletOk = wallet.trim() === "" || WALLET_RE.test(wallet.trim());
   const can1 = name.trim().length >= 2 && phoneOk && walletOk;
@@ -649,11 +745,15 @@ function DistributorFlow({
     <AnimatePresence mode="wait">
       {step === 1 && (
         <motion.div key="d1" {...slide}>
-          <StepTitle hi="आपकी कंपनी" en="Your company" sub="Shops see your company name on every pool you start." />
-          <div className="mt-7 grid gap-3 sm:grid-cols-2">
-            <TextField label="Company name" value={name} onChange={setName} placeholder="e.g. Shree Sai Distributors" autoFocus />
+          <StepTitle
+            eyebrow={tx("Step 1 of 2", "चरण 1 / 2")}
+            title={tx("Your company", "आपकी कंपनी")}
+            sub={tx("Shops see your company name on every pool you start.", "आपके शुरू किए हर pool पर दुकानें आपकी कंपनी का नाम देखती हैं।")}
+          />
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <TextField label={tx("Company name", "कंपनी का नाम")} value={name} onChange={setName} placeholder={tx("e.g. Shree Sai Distributors", "जैसे श्री साई डिस्ट्रीब्यूटर्स")} autoFocus />
             <TextField
-              label="Phone (+91)"
+              label={tx("Phone (+91)", "फ़ोन (+91)")}
               value={formatIndian(phone)}
               onChange={(v) => setPhone(indianDigits(v))}
               placeholder="98765 43210"
@@ -662,8 +762,8 @@ function DistributorFlow({
               invalid={!phoneOk}
             />
           </div>
-          <FieldLabel className="mt-6">What do you supply? (optional)</FieldLabel>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <FieldLabel className="mt-8">{tx("What do you supply? (optional)", "आप क्या सप्लाई करते हैं? (ज़रूरी नहीं)")}</FieldLabel>
+          <div className="mt-2.5 flex flex-wrap gap-2">
             {options.product_categories.map((c) => {
               const on = cats.has(c.id);
               return (
@@ -673,126 +773,103 @@ function DistributorFlow({
                   onClick={() => toggleCat(c.id)}
                   aria-pressed={on}
                   className={cn(
-                    "inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-medium transition",
-                    on ? "bg-navy text-white dark:bg-brand dark:text-[#00142e]" : "bg-surface text-ink-2 hairline hover:bg-surface-2",
+                    "inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13.5px] font-medium tracking-[-0.01em] transition-[background-color,color,box-shadow] duration-200",
+                    on
+                      ? "bg-navy text-white dark:bg-brand dark:text-[#00142e]"
+                      : "bg-surface text-ink-2 shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-surface-2 hover:text-ink",
                   )}
                 >
-                  <span>{c.emoji}</span> {c.label_en}
+                  {createElement(productIcon(c.id), { className: "size-4", strokeWidth: 1.8, "aria-hidden": true })}
+                  {tx(c.label_en, c.label_hi)}
                 </motion.button>
               );
             })}
           </div>
-          <div className="mt-6 max-w-xl">
+          <div className="mt-8 max-w-xl">
             <TextField
-              label="Payout wallet address (optional)"
+              label={tx("Payout wallet address (optional)", "भुगतान wallet पता (ज़रूरी नहीं)")}
               value={wallet}
               onChange={setWallet}
-              placeholder="0x… — leave empty and we create one for you"
+              placeholder={tx("0x… Leave empty and we create one for you", "0x… खाली छोड़ें, हम आपके लिए बना देंगे")}
               icon={Wallet}
               invalid={!walletOk}
               mono
             />
-            {!walletOk && <p className="mt-1.5 text-[12.5px] text-danger">That isn&apos;t a valid 0x address (42 characters).</p>}
+            {!walletOk && (
+              <p className="mt-1.5 text-[12.5px] text-danger">{tx("That isn't a valid 0x address (42 characters).", "यह सही 0x पता नहीं है (42 अक्षर)।")}</p>
+            )}
           </div>
           <Footer>
-            <BackButton onClick={onBackToRoles}>Change role</BackButton>
+            <BackButton onClick={onBackToRoles}>{tx("Change role", "रोल बदलें")}</BackButton>
             <Button size="lg" onClick={() => setStep(2)} disabled={!can1} className="min-w-40">
-              Next: coverage
+              {tx("Next: coverage", "आगे: कवरेज")} <ArrowRight className="size-4" />
             </Button>
           </Footer>
         </motion.div>
       )}
       {step === 2 && (
         <motion.div key="d2" {...slide}>
-          <StepTitle hi="आप किन पिनकोड में डिलीवर करते हैं?" en="Which pincodes do you deliver to?" sub="Add every pincode you serve — we cover each one's area. Tap the map to add the pincode of that spot, or tap a hexagon to drop it. Pools only invite shops inside your coverage." />
-          <div className="mt-6">
-            <FieldLabel>Pincodes</FieldLabel>
-            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-2 hairline focus-within:shadow-[0_0_0_4px_var(--brand-soft)]">
-              <AnimatePresence initial={false}>
-                {pins.map((p) => (
-                  <motion.span
-                    key={p.code}
-                    layout
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    className={cn("inline-flex h-9 max-w-full items-center gap-2 rounded-full pl-3 pr-1.5 text-[13px]", p.error ? "bg-danger-soft text-danger" : "bg-surface-2 text-ink")}
-                    title={p.error ?? p.info?.area_name ?? undefined}
-                  >
-                    {!p.info && !p.error && <Loader2 className="size-3.5 animate-spin text-ink-3" />}
-                    <span className="font-semibold tabular">{p.code}</span>
-                    {p.info && <span className="truncate text-ink-2">{p.info.area_name ?? p.info.district}</span>}
-                    {p.error && <span className="truncate">not found</span>}
-                    <button type="button" onClick={() => removePin(p.code)} aria-label={`Remove ${p.code}`} className="grid size-6 place-items-center rounded-full text-ink-3 transition hover:bg-surface-3 hover:text-ink">
-                      <X className="size-3.5" />
-                    </button>
-                  </motion.span>
-                ))}
-              </AnimatePresence>
-              <input
-                value={draft}
-                inputMode="numeric"
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (/[\s,;]/.test(v) || pinsIn(v).length > 1) addPins(v);
-                  else setDraft(v.replace(/\D/g, "").slice(0, 6));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addPins(draft);
-                  } else if (e.key === "Backspace" && !draft && pins.length) removePin(pins[pins.length - 1].code);
-                }}
-                onPaste={(e) => {
-                  const t = e.clipboardData.getData("text");
-                  if (pinsIn(t).length) {
-                    e.preventDefault();
-                    addPins(t);
-                  }
-                }}
-                placeholder={pins.length ? "Add another" : "e.g. 400059"}
-                className="h-9 min-w-[120px] flex-1 bg-transparent px-2 text-[15px] tracking-[0.04em] text-ink outline-none tabular placeholder:text-ink-3"
-                aria-label="Add a pincode"
-                autoFocus
-              />
-              <Button size="sm" variant="primary" onClick={() => addPins(draft)} disabled={!PIN_RE.test(draft)}>
-                <Plus className="size-3.5" /> Add
-              </Button>
-            </div>
-            <p className="mt-1.5 text-[12.5px] text-ink-3">Press Enter after each pincode, or paste a list like “400059, 400072, 400093”.</p>
-          </div>
-          <div className="relative mt-5 h-[380px] overflow-hidden rounded-[24px] hairline shadow-[var(--shadow-soft)] sm:h-[440px]">
-            <MapPicker center={focus ?? center} pin={focus} onPick={addSpot} cells={cells} selected={selected} onToggleCell={toggleCell} zoom={13} />
-            <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex justify-between gap-2">
-              <span className="glass pointer-events-auto inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[12.5px] font-medium text-ink-2 hairline">
+          <StepTitle
+            eyebrow={tx("Step 2 of 2", "चरण 2 / 2")}
+            title={tx("Where do you deliver?", "आप कहाँ डिलीवर करते हैं?")}
+            sub={tx(
+              "Drop a pin on your warehouse and set a radius. Tap a hexagon to add or remove it. Pools only invite shops inside your coverage.",
+              "अपने गोदाम पर pin लगाएँ और दायरा चुनें। किसी hexagon को जोड़ने या हटाने के लिए टैप करें। Pool सिर्फ़ आपके कवरेज की दुकानों को बुलाते हैं।",
+            )}
+          />
+          <div className="relative mt-7 h-[400px] overflow-hidden rounded-[22px] shadow-[inset_0_0_0_1px_var(--line),var(--shadow-card)] sm:h-[460px]">
+            <MapPicker center={pin ?? center} pin={pin ?? center} onPick={setPin} cells={cells} selected={selected} onToggleCell={toggleCell} radiusKm={radius} zoom={13} />
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">
+              <span className="glass pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-medium text-ink-2 tabular shadow-[inset_0_0_0_1px_var(--line),var(--shadow-soft)]">
                 {loadingCells && <Loader2 className="size-3.5 animate-spin" />}
-                {ready.length} {ready.length === 1 ? "pincode" : "pincodes"} · {chosen.length} {chosen.length === 1 ? "cell" : "cells"} · {shops} Mohalla {shops === 1 ? "shop" : "shops"} today
+                {selected.size} {selected.size === 1 ? tx("cell", "cell") : tx("cells", "cells")} · {shops}{" "}
+                {shops === 1 ? tx("Mohalla shop today", "Mohalla दुकान आज") : tx("Mohalla shops today", "Mohalla दुकानें आज")}
               </span>
               <Button size="sm" className="pointer-events-auto" onClick={() => locate()} loading={locating}>
-                {!locating && <Crosshair className="size-3.5" />} My location
+                {!locating && <Crosshair className="size-3.5" />} {tx("My location", "मेरी लोकेशन")}
               </Button>
+            </div>
+          </div>
+          <div className="surface-card mt-5 max-w-xl p-5">
+            <div className="flex items-center justify-between">
+              <FieldLabel>{tx("Delivery radius", "डिलीवरी का दायरा")}</FieldLabel>
+              <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink tabular">{radius.toFixed(1)} km</span>
+            </div>
+            <input
+              type="range"
+              min={0.5}
+              max={15}
+              step={0.5}
+              value={radius}
+              onChange={(e) => setRadius(Number(e.target.value))}
+              className="mt-3 w-full accent-[var(--brand)]"
+              aria-label={tx("Delivery radius in kilometres", "डिलीवरी का दायरा, किलोमीटर में")}
+            />
+            <div className="mt-1 flex justify-between text-[11.5px] text-ink-3 tabular">
+              <span>0.5 km</span>
+              <span>15 km</span>
             </div>
           </div>
           <Footer>
-            <BackButton onClick={() => setStep(1)}>Back</BackButton>
+            <BackButton onClick={() => setStep(1)}>{tx("Back", "पीछे")}</BackButton>
             <Button
               size="lg"
-              variant="brand"
               loading={saving}
-              disabled={chosen.length === 0 || ready.length === 0 || loadingCells}
+              disabled={selected.size === 0}
               className="min-w-44"
               onClick={() =>
                 onSubmit({
                   company_name: name.trim(),
                   ...(phone.trim() ? { phone: toE164(phone) } : {}),
-                  coverage_h3: chosen.map((c) => c.h3),
-                  pincodes: ready,
+                  coverage_h3: [...selected],
+                  center: pin ?? center,
+                  radius_km: radius,
                   categories: [...cats],
                   ...(wallet.trim() ? { wallet_address: wallet.trim() } : {}),
                 })
               }
             >
-              Finish setup
+              {tx("Finish setup", "सेटअप पूरा करें")}
             </Button>
           </Footer>
         </motion.div>
@@ -801,7 +878,7 @@ function DistributorFlow({
   );
 }
 
-type PinEntry = { code: string; info?: GeoPincode; error?: string };
+/* ------------------------------------------------------------------ bits */
 
 function PincodeField({
   value,
@@ -820,7 +897,7 @@ function PincodeField({
 }) {
   return (
     <label className="block">
-      <span className="lang-hi mb-2 block text-[12.5px] font-semibold uppercase tracking-[0.06em] text-ink-3">पिनकोड · Pincode</span>
+      <span className="eyebrow mb-2 block">पिनकोड · Pincode</span>
       <span
         className={cn(
           "flex h-12 items-center gap-3 rounded-2xl bg-surface px-4 hairline transition focus-within:shadow-[0_0_0_4px_var(--brand-soft)]",
@@ -846,20 +923,18 @@ function PincodeField({
   );
 }
 
-/* ------------------------------------------------------------------ bits */
-
-function StepTitle({ hi, en, sub }: { hi: string; en: string; sub: string }) {
+function StepTitle({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: string }) {
   return (
-    <div className="mt-4">
-      <p className="lang-hi text-[15px] font-medium text-brand-ink">{hi}</p>
-      <h1 className="mt-1 text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[40px]">{en}</h1>
-      <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-ink-2">{sub}</p>
+    <div>
+      <p className="eyebrow">{eyebrow}</p>
+      <h1 className="display mt-2 text-[32px] text-ink sm:text-[42px]">{title}</h1>
+      <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">{sub}</p>
     </div>
   );
 }
 
 function FieldLabel({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <p className={cn("text-[12.5px] font-semibold uppercase tracking-[0.06em] text-ink-3", className)}>{children}</p>;
+  return <p className={cn("text-[13px] font-medium tracking-[-0.005em] text-ink-2", className)}>{children}</p>;
 }
 
 function TextField({
@@ -887,11 +962,11 @@ function TextField({
 }) {
   return (
     <label className="block">
-      <span className="lang-hi mb-2 block text-[12.5px] font-semibold uppercase tracking-[0.06em] text-ink-3">{label}</span>
+      <span className="mb-2 block text-[13px] font-medium tracking-[-0.005em] text-ink-2">{label}</span>
       <span
         className={cn(
-          "flex h-12 items-center gap-3 rounded-2xl bg-surface px-4 hairline transition focus-within:shadow-[0_0_0_4px_var(--brand-soft)]",
-          invalid && "shadow-[0_0_0_2px_var(--danger)]",
+          "flex h-12 items-center gap-3 rounded-2xl bg-surface px-4 shadow-[inset_0_0_0_1px_var(--line-strong)] transition-shadow duration-200 focus-within:shadow-[inset_0_0_0_1px_var(--brand),0_0_0_4px_var(--brand-soft)]",
+          invalid && "shadow-[inset_0_0_0_1.5px_var(--danger)]",
         )}
       >
         {Icon && <Icon className={cn("size-4 shrink-0 text-ink-3", spin && "animate-spin")} aria-hidden />}
@@ -911,21 +986,31 @@ function TextField({
 function Chip({ active, onClick, children, className }: { active: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
     <motion.button
-      whileTap={{ scale: 0.97 }}
+      whileTap={{ scale: 0.975 }}
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "relative flex items-center gap-3 rounded-2xl bg-surface p-3.5 hairline transition-shadow",
-        active ? "shadow-[0_0_0_2px_var(--brand)]" : "hover:shadow-[var(--shadow-soft)]",
+        "relative flex items-center gap-3 rounded-2xl bg-surface p-3 pr-7 transition-shadow duration-200",
+        active
+          ? "shadow-[inset_0_0_0_2px_var(--brand),var(--shadow-soft)]"
+          : "shadow-[inset_0_0_0_1px_var(--line-strong)] hover:shadow-[inset_0_0_0_1px_var(--line-strong),var(--shadow-soft)]",
         className,
       )}
     >
       {children}
-      {active && (
-        <span className="absolute right-2.5 top-2.5 grid size-4 place-items-center rounded-full bg-brand text-[#00213f]">
-          <Check className="size-2.5" strokeWidth={3.5} />
-        </span>
-      )}
+      <AnimatePresence>
+        {active && (
+          <motion.span
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.5, opacity: 0 }}
+            transition={spring}
+            className="absolute right-2.5 top-2.5 grid size-4 place-items-center rounded-full bg-brand text-[#00213f]"
+          >
+            <Check className="size-2.5" strokeWidth={3.5} />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </motion.button>
   );
 }
@@ -933,15 +1018,15 @@ function Chip({ active, onClick, children, className }: { active: boolean; onCli
 function Consent({
   checked,
   onChange,
-  hi,
-  en,
+  title,
+  note,
   icon: Icon,
   disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
-  hi: string;
-  en: string;
+  title: string;
+  note: string;
   icon: LucideIcon;
   disabled?: boolean;
 }) {
@@ -953,18 +1038,23 @@ function Consent({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex items-start gap-3.5 rounded-[20px] bg-surface p-4 text-left hairline transition-shadow disabled:opacity-50",
-        checked && "shadow-[0_0_0_2px_var(--brand)]",
+        "press flex items-start gap-3.5 rounded-[20px] bg-surface p-4 text-left disabled:opacity-50",
+        checked ? "shadow-[inset_0_0_0_2px_var(--brand),var(--shadow-soft)]" : "shadow-[inset_0_0_0_1px_var(--line-strong)]",
       )}
     >
-      <span className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg border-2 transition-colors", checked ? "border-brand bg-brand text-[#00213f]" : "border-line-strong")}>
+      <span
+        className={cn(
+          "mt-0.5 grid size-[22px] shrink-0 place-items-center rounded-[7px] transition-colors duration-200",
+          checked ? "bg-brand text-[#00213f]" : "shadow-[inset_0_0_0_1.5px_var(--line-strong)]",
+        )}
+      >
         {checked && <Check className="size-3.5" strokeWidth={3.5} />}
       </span>
       <span className="min-w-0">
-        <span className="lang-hi flex items-start gap-2 text-[14.5px] font-medium leading-snug text-ink">
-          <Icon className="mt-0.5 size-4 shrink-0 text-brand-ink" aria-hidden /> {hi}
+        <span className="flex items-start gap-2 text-[14.5px] font-medium leading-snug tracking-[-0.01em] text-ink">
+          <Icon className="mt-0.5 size-4 shrink-0 text-brand-ink" aria-hidden /> {title}
         </span>
-        <span className="mt-1 block text-[12.5px] leading-snug text-ink-3">{en}</span>
+        <span className="mt-1 block pl-6 text-[12.5px] leading-snug text-ink-3">{note}</span>
       </span>
     </button>
   );
@@ -972,7 +1062,7 @@ function Consent({
 
 function BackButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className="inline-flex items-center gap-1.5 rounded-full px-2 py-2 text-[14px] text-ink-2 transition hover:text-ink">
+    <button onClick={onClick} className="press inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[14px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
       <ArrowLeft className="size-4" /> {children}
     </button>
   );
@@ -980,7 +1070,7 @@ function BackButton({ onClick, children }: { onClick: () => void; children: Reac
 
 function Footer({ children }: { children: React.ReactNode }) {
   return (
-    <div className="glass fixed inset-x-0 bottom-0 z-[700] border-t border-line">
+    <div className="glass fixed inset-x-0 bottom-0 z-[700] shadow-[inset_0_1px_0_var(--line)]">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
     </div>
   );

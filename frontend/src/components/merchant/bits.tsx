@@ -123,3 +123,39 @@ export function MiniProgress({ value, max, tone = "brand", className }: { value:
     </div>
   );
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Shared merchant-area building blocks. Every merchant page uses these so cards, headers and motion feel the same.
+ *   Card:   <Card> from components/ui/primitives (one card style everywhere), padding p-5 (phone) / p-6 (desktop)
+ *   Header: <SectionHeader title sub action />  (sentence case, never all-caps)
+ *   Motion: <Rise i={n}> for a small spring entrance with a light stagger
+ * ------------------------------------------------------------------------------------------------------------- */
+
+export const SPRING = { type: "spring", stiffness: 380, damping: 34, mass: 0.8 } as const;
+
+/** Small fade + rise entrance. `i` staggers siblings by 50ms. */
+export function Rise({ i = 0, className, children }: { i?: number; className?: string; children: React.ReactNode }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: Math.min(i, 10) * 0.05 }} className={className}>
+      {children}
+    </motion.div>
+  );
+}
+
+/** Calm section header: title, optional one-line subtitle, optional right-aligned action. */
+export function SectionHeader({ title, sub, action, className }: { title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("mb-3 flex items-end justify-between gap-3 px-1", className)}>
+      <div className="min-w-0">
+        <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">{title}</h2>
+        {sub && <p className="mt-0.5 truncate text-[13px] text-ink-3">{sub}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+/** Small label above a figure ("Saved so far"). Sentence case, muted. */
+export function Eyebrow({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <p className={cn("text-[12.5px] font-medium text-ink-3", className)}>{children}</p>;
+}

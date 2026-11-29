@@ -68,6 +68,10 @@ from .routers import live as live_router  # noqa: E402  (live mode: onboarding, 
 
 app.include_router(live_router.router)
 
+from .routers import delivery as delivery_router  # noqa: E402  (delivery QR on-chain: DeliveryLedger)
+
+app.include_router(delivery_router.router)
+
 from .routers import supply as supply_router  # noqa: E402  (Supply Risk Engine: news + markets -> order warnings)
 
 app.include_router(supply_router.router)

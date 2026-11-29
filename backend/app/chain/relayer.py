@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core import clock
 from ..core.config import settings
 from ..models import ChainTx, Delivery, Pool
+from . import ledger
 from .outbox import fake_hash
 
 log = logging.getLogger("mohalla.relayer")
@@ -40,6 +41,8 @@ GAS_SEPOLIA = {"create_pool": 550_000, "mint": 250_000, "permit": 400_000, "comm
 
 
 def gas_limit(kind: str) -> int:
+    if kind in ledger.KINDS:  # DeliveryLedger kinds (Agent D)
+        return ledger.gas_limit(kind)
     table = GAS_SEPOLIA if settings.chain_mode == "sepolia" else GAS
     return int(table[kind] * settings.gas_limit_multiplier)
 
@@ -130,6 +133,8 @@ class ChainClient:
         self.sig_nonce: dict[str, int] = {}
         self.permitted: set[str] = set()
         self._fees: tuple[float, dict] | None = None
+        if getattr(self, "ledger", None) is not None:  # DeliveryLedger signer nonces (chain/ledger.py)
+            self.ledger_nonce = {}
 
     # -- helpers
     def fees(self) -> dict:
@@ -306,7 +311,9 @@ async def _pool_info(session: AsyncSession, pool_id: str) -> tuple[Pool | None, 
     p = await session.get(Pool, uuid.UUID(pool_id))
     if not p:
         return None, {}
-    now = clock.now()
+    # on-chain deadlines are real unix time. A live pool's deadline is real time, so measure it against the wall
+    # clock: a demo-mode relayer's clock (weeks ahead) would otherwise give a live pool the 120 s minimum on-chain.
+    now = clock.now() if p.is_simulated else _wall()
     return p, {"secs_left": (p.deadline - now).total_seconds(),
                "delivery_secs": (p.delivery_deadline - p.deadline).total_seconds(),
                "chain_deadline": p.chain_deadline}
@@ -328,6 +335,8 @@ async def process_chain(session: AsyncSession) -> int:
             m = (tx.ref or {}).get("_merchant")
             if m:
                 c.sig_nonce.pop(m, None)
+            if (tx.ref or {}).get("_ledger_signer"):
+                ledger.forget_signer(c, tx.ref["_ledger_signer"])
         elif tx.kind == "attest" and tx.ref.get("merchant_id") and not tx.ref.get("_extra"):
             uid = _attested_uid(rcpt)
             if uid:
@@ -368,6 +377,8 @@ async def process_chain(session: AsyncSession) -> int:
                 res = await asyncio.to_thread(c.refund, tx.ref)
             elif tx.kind == "attest":
                 res = await asyncio.to_thread(c.attest, tx.ref)
+            elif tx.kind in ledger.KINDS:  # DeliveryLedger: register_id, issue_voucher, record_decision, cancel
+                res = await asyncio.to_thread(ledger.handle, c, tx.kind, tx.ref)
             elif tx.kind == "mint" and tx.ref.get("topup_id"):  # (commit-side mints are `_extra` rows)
                 res = await asyncio.to_thread(c.mint, tx.ref)
             else:
@@ -392,6 +403,8 @@ async def process_chain(session: AsyncSession) -> int:
             in_flight += 1
         tx.status, tx.tx_hash, tx.updated_at = "sent", main, clock.now()
         tx.attempts += 1
+        if meta.get("ledger_signer"):
+            tx.ref = {**tx.ref, "_ledger_signer": meta["ledger_signer"]}
         if meta.get("merchant"):
             tx.ref = {**tx.ref, "_merchant": meta["merchant"]}
         if meta.get("chain_deadline") and pool is not None:

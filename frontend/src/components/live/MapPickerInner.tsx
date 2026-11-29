@@ -5,6 +5,7 @@ import L from "leaflet";
 import { useEffect, useMemo } from "react";
 import { Circle, MapContainer, Marker, Polygon, TileLayer, Tooltip, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import type { Cell } from "@/lib/live-types";
+import { useLang } from "@/lib/i18n";
 
 export interface MapPickerProps {
   center: { lat: number; lng: number };
@@ -23,7 +24,7 @@ const pinIcon = L.divIcon({
   iconAnchor: [22, 48],
   html: `<div style="position:relative;width:44px;height:52px;display:grid;place-items:start center">
     <span class="animate-pulse-ring" style="position:absolute;left:12px;top:36px;width:20px;height:12px;border-radius:9999px;background:#00baf2;opacity:.35"></span>
-    <svg width="34" height="44" viewBox="0 0 34 44" style="filter:drop-shadow(0 8px 14px rgba(0,46,110,.45))">
+    <svg width="34" height="44" viewBox="0 0 34 44" style="filter:drop-shadow(0 6px 10px rgba(0,46,110,.35))">
       <path d="M17 43C17 43 32 27.6 32 16.5C32 7.9 25.3 1 17 1S2 7.9 2 16.5C2 27.6 17 43 17 43Z" fill="#002E6E" stroke="white" stroke-width="2"/>
       <circle cx="17" cy="16.5" r="6" fill="#22C6FF"/>
     </svg>
@@ -44,6 +45,7 @@ function Follow({ pin, zoom }: { pin: MapPickerProps["pin"]; zoom: number }) {
 }
 
 export default function MapPickerInner({ center, pin, onPick, cells, selected, onToggleCell, radiusKm, zoom = 15 }: MapPickerProps) {
+  const { tx } = useLang();
   const start = useMemo(() => (pin ? [pin.lat, pin.lng] : [center.lat, center.lng]) as [number, number], []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <MapContainer center={start} zoom={zoom} zoomControl={false} scrollWheelZoom className="h-full w-full" aria-label="Map: tap to drop a pin">
@@ -77,8 +79,8 @@ export default function MapPickerInner({ center, pin, onPick, cells, selected, o
             <Tooltip className="mohalla-tip" direction="top" sticky>
               <div className="min-w-[130px]">
                 <div className="font-mono text-[10.5px] text-ink-3">{c.h3}</div>
-                <div className="mt-0.5 text-ink-2">{c.merchants} Mohalla {c.merchants === 1 ? "shop" : "shops"}</div>
-                <div className="mt-0.5 font-medium">{on ? "Covered · tap to remove" : "Tap to add"}</div>
+                <div className="mt-0.5 text-ink-2">{c.merchants} Mohalla {c.merchants === 1 ? tx("shop", "दुकान") : tx("shops", "दुकानें")}</div>
+                <div className="mt-0.5 font-medium">{on ? tx("Covered · tap to remove", "शामिल · हटाने के लिए tap करें") : tx("Tap to add", "जोड़ने के लिए tap करें")}</div>
               </div>
             </Tooltip>
           </Polygon>
@@ -91,7 +93,7 @@ export default function MapPickerInner({ center, pin, onPick, cells, selected, o
           zIndexOffset={1000}
           draggable
           autoPan
-          title="Drag to move"
+          title={tx("Drag to move", "खिसकाने के लिए drag करें")}
           eventHandlers={{
             dragend: (e) => {
               const p = (e.target as L.Marker).getLatLng();

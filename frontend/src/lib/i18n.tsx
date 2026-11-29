@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { Lang } from "./types";
 
 const dict = {
@@ -134,15 +134,23 @@ const dict = {
 
 export type TKey = keyof typeof dict;
 
+/*
+ * Site-wide language. English is the default everywhere; Hindi only when the visitor flips the toggle
+ * (components/ui/LangToggle.tsx). The choice lives in localStorage and is shared by every page and tab.
+ * Server render and the first client render are always English, so there's no hydration mismatch.
+ */
+
 interface LangCtx {
   lang: Lang;
   setLang: (l: Lang) => void;
+  /** Dictionary lookup. */
   t: (k: TKey) => string;
+  /** Inline pair: English unless Hindi is on. Use for one-off strings: tx("Shop name", "दुकान का नाम"). */
+  tx: (en: string, hi: string) => string;
 }
 
-const Ctx = createContext<LangCtx>({ lang: "hi", setLang: () => {}, t: (k) => dict[k].hi });
-
 const LS = "mohalla.lang";
+const listeners = new Set<() => void>();
 
 export function readStoredLang(): Lang | null {
   if (typeof window === "undefined") return null;
@@ -154,29 +162,44 @@ export function readStoredLang(): Lang | null {
   }
 }
 
-export function LangProvider({
-  children,
-  initial = "hi",
-  onChange,
-}: {
-  children: ReactNode;
-  initial?: Lang;
-  onChange?: (l: Lang) => void;
-}) {
-  const [lang, setLangState] = useState<Lang>(initial);
-  const setLang = useCallback(
-    (l: Lang) => {
-      setLangState(l);
-      try {
-        window.localStorage.setItem(LS, l);
-      } catch {
-        /* ignore */
-      }
-      onChange?.(l);
-    },
-    [onChange],
-  );
-  const value = useMemo<LangCtx>(() => ({ lang, setLang, t: (k) => dict[k][lang] }), [lang, setLang]);
+export function setStoredLang(l: Lang) {
+  try {
+    window.localStorage.setItem(LS, l);
+  } catch {
+    /* ignore */
+  }
+  if (typeof document !== "undefined") document.documentElement.lang = l;
+  listeners.forEach((fn) => fn());
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  const onStorage = (e: StorageEvent) => e.key === LS && cb();
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** The current language without a provider (English by default). */
+export function useLangValue(): Lang {
+  return useSyncExternalStore(subscribe, () => readStoredLang() ?? "en", () => "en");
+}
+
+function makeCtx(lang: Lang, setLang: (l: Lang) => void): LangCtx {
+  return { lang, setLang, t: (k) => dict[k][lang], tx: (en, hi) => (lang === "hi" ? hi : en) };
+}
+
+const Ctx = createContext<LangCtx | null>(null);
+
+/**
+ * Mounted once in components/Providers.tsx. `onChange` hooks (e.g. the merchant area saving the language to the
+ * profile so calls and Soundbox lines follow it) register with useLangChange().
+ */
+export function LangProvider({ children }: { children: ReactNode }) {
+  const lang = useLangValue();
+  const value = useMemo(() => makeCtx(lang, setStoredLang), [lang]);
   return (
     <Ctx.Provider value={value}>
       <div lang={lang} className={lang === "hi" ? "lang-hi contents" : "contents"}>
@@ -186,4 +209,25 @@ export function LangProvider({
   );
 }
 
-export const useLang = () => useContext(Ctx);
+export function useLang(): LangCtx {
+  const ctx = useContext(Ctx);
+  const lang = useLangValue();
+  return useMemo(() => ctx ?? makeCtx(lang, setStoredLang), [ctx, lang]);
+}
+
+/** Run `fn` whenever the language changes after mount (not on first render). */
+export function useLangChange(fn: (l: Lang) => void) {
+  const lang = useLangValue();
+  const first = useRef(true);
+  const fnRef = useRef(fn);
+  useEffect(() => {
+    fnRef.current = fn;
+  });
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    fnRef.current(lang);
+  }, [lang]);
+}

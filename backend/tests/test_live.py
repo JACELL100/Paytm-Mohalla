@@ -59,8 +59,11 @@ async def _cleanup() -> None:
             await s.execute(delete(Distributor).where(Distributor.id.in_(dids)))
         if mids:
             from app.models import Inventory
+            from app.models_delivery import DeliveryVoucher, MerchantIdentity
 
             await s.execute(delete(Inventory).where(Inventory.merchant_id.in_(mids)))
+            await s.execute(delete(DeliveryVoucher).where(DeliveryVoucher.merchant_id.in_(mids)))
+            await s.execute(delete(MerchantIdentity).where(MerchantIdentity.merchant_id.in_(mids)))
             await s.execute(delete(Merchant).where(Merchant.id.in_(mids)))
         await s.commit()
     cache.invalidate_all()
@@ -282,7 +285,8 @@ async def test_start_pool_credit_and_delivery_end_to_end(live, monkeypatch):
     assert k["loans_paise"] == 4 * 85_360
     assert len((await c.get("/ops/pools", headers=sb(OPS_EMAIL))).json()) == 1
     assert len((await c.get("/ops/hexes", headers=sb(OPS_EMAIL))).json()) >= 1
-    assert all(t["kind"] in ("create_pool", "commit") for t in (await c.get("/ops/txs", headers=sb(OPS_EMAIL))).json())
+    kinds = {t["kind"] for t in (await c.get("/ops/txs", headers=sb(OPS_EMAIL))).json()}
+    assert kinds <= {"create_pool", "commit", "register_id"} and "register_id" in kinds  # identity at onboarding
 
     # delivery QR -> payout, trust
     orders = (await c.get("/d/orders", headers=D)).json()

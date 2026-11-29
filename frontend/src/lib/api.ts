@@ -50,6 +50,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public detail: string,
+    /** machine-readable error code when the API sends one (e.g. delivery QR: "wrong_shop") */
+    public code?: string,
   ) {
     super(detail);
     this.name = "ApiError";
@@ -72,7 +74,7 @@ async function request<T>(method: string, path: string, body?: Body): Promise<T>
     try {
       return (await mockRequest(method, path, plain, token)) as T;
     } catch (e) {
-      if (e instanceof MockError) throw new ApiError(e.status, e.detail);
+      if (e instanceof MockError) throw new ApiError(e.status, e.detail, (e as { code?: string }).code);
       throw e;
     }
   }
@@ -93,14 +95,16 @@ async function request<T>(method: string, path: string, body?: Body): Promise<T>
   }
   if (!res.ok) {
     let detail = res.statusText || "Something went wrong";
+    let code: string | undefined;
     try {
       const j = await res.json();
+      if (typeof j?.code === "string") code = j.code;
       if (typeof j?.detail === "string") detail = j.detail;
       else if (Array.isArray(j?.detail)) detail = j.detail.map((d: { msg?: string }) => d.msg).join(", ");
     } catch {
       /* not json */
     }
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, detail, code);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

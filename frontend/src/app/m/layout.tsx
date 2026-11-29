@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { RoleGate, useMe } from "@/components/RoleGate";
 import { PhoneFrame } from "@/components/merchant/PhoneFrame";
@@ -9,23 +9,28 @@ import { TabBar } from "@/components/merchant/TabBar";
 import { Toaster } from "@/components/ui/Toaster";
 import { WebCallLayer } from "@/components/webcall/WebCallLayer";
 import { Skeleton } from "@/components/ui/primitives";
-import { LangProvider, readStoredLang } from "@/lib/i18n";
+import { useLangValue } from "@/lib/i18n";
 import { useMerchantLayout } from "@/lib/merchant-view";
 import { api } from "@/lib/api";
-import type { Lang } from "@/lib/types";
 
-/** Language for the whole merchant area; stays mounted when switching between desktop and phone view. */
+/**
+ * The site language is global (English unless the toggle says Hindi). Keep the shop profile in step with it, so
+ * Soundbox lines, voice replies and calls use the same language the owner sees.
+ */
 function MerchantLang({ children }: { children: React.ReactNode }) {
   const me = useMe();
-  const onLang = useCallback((l: Lang) => {
-    api.patchMe(l).catch(() => {});
-  }, []);
-  const initial: Lang = readStoredLang() ?? me?.profile.lang ?? "hi";
-  return (
-    <LangProvider initial={initial} onChange={onLang}>
-      {children}
-    </LangProvider>
-  );
+  const lang = useLangValue();
+  const profileLang = me?.profile.lang;
+  const saved = useRef<string | undefined>(undefined); // last language the server has (profile, then our patches)
+  useEffect(() => {
+    if (!profileLang) return;
+    saved.current ??= profileLang;
+    if (saved.current !== lang) {
+      saved.current = lang;
+      api.patchMe(lang).catch(() => {});
+    }
+  }, [lang, profileLang]);
+  return <>{children}</>;
 }
 
 /** Phone layout: the 390px app with its own scroller, tab bar and overlay layer (inside PhoneFrame on md+). */

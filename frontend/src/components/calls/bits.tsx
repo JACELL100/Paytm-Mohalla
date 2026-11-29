@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { Check, Phone, PhoneCall, PhoneMissed, PhoneOff, Sparkles, X } from "lucide-react";
+import { Bot, Check, Phone, PhoneCall, PhoneMissed, PhoneOff, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/format";
 import type { Call, CallStatus, CallTurn, Lang } from "@/lib/types";
@@ -66,7 +66,7 @@ export function CallAvatar({ status, size = 56, className }: { status: CallStatu
     status === "in_call" ? PhoneCall : status === "completed" ? Check : status === "no_answer" ? PhoneMissed : status === "failed" || status === "cancelled" ? PhoneOff : Phone;
   const bg =
     status === "in_call"
-      ? "bg-[linear-gradient(135deg,#2fd176,#12a150)] text-white shadow-[0_10px_30px_-8px_rgba(18,161,80,0.8)]"
+      ? "bg-ok text-white shadow-[0_6px_16px_-8px_rgba(18,161,80,0.6)]"
       : status === "completed"
         ? "bg-ok-soft text-ok"
         : status === "no_answer"
@@ -77,19 +77,19 @@ export function CallAvatar({ status, size = 56, className }: { status: CallStatu
               ? "bg-surface-2 text-ink-3"
               : status === "queued"
                 ? "bg-brand-soft text-brand-ink"
-              : "bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] text-white shadow-[0_10px_30px_-8px_rgba(0,186,242,0.85)]";
+              : "bg-brand text-white shadow-[0_6px_16px_-8px_rgba(0,150,200,0.6)]";
   return (
     <span className={cn("relative grid shrink-0 place-items-center", className)} style={{ width: size, height: size }}>
       {ringing && !reduce && (
         <>
-          <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/35" />
-          <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/25 [animation-delay:0.8s]" />
+          <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/25" />
+          <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/15 [animation-delay:0.8s]" />
         </>
       )}
       {status === "in_call" && !reduce && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-ok/25 [animation-duration:3.2s]" />}
       <motion.span
         className={cn("relative grid size-full place-items-center rounded-full transition-colors duration-500", bg)}
-        animate={status === "ringing" && !reduce ? { rotate: [0, -14, 12, -10, 8, 0, 0, 0] } : { rotate: 0 }}
+        animate={status === "ringing" && !reduce ? { rotate: [0, -8, 7, -5, 4, 0, 0, 0] } : { rotate: 0 }}
         transition={status === "ringing" ? { duration: 1.4, repeat: Infinity, ease: "easeInOut" } : { duration: 0.3 }}
       >
         <AnimatePresence mode="popLayout" initial={false}>
@@ -241,14 +241,14 @@ export function Transcript({
                 <motion.div
                   key={`${i}-${t.at}`}
                   layout={reduce ? false : "position"}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97, filter: "blur(4px)" }}
-                  animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-                  transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 34 }}
                   className={cn("flex gap-2.5", t.role === "caller" ? "flex-row-reverse" : "flex-row")}
                 >
                   {t.role === "agent" ? (
-                    <span className="mt-5 grid size-7 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] text-white shadow-[0_4px_12px_-4px_rgba(0,186,242,0.8)]">
-                      <Sparkles className="size-3.5" />
+                    <span className="mt-5 grid size-7 shrink-0 place-items-center rounded-full bg-navy text-white dark:bg-brand dark:text-[#00142e]">
+                      <Bot className="size-3.5" />
                     </span>
                   ) : (
                     <span className="mt-5 grid size-7 shrink-0 place-items-center rounded-full bg-surface-3 text-[11.5px] font-semibold text-ink-2">
@@ -266,7 +266,7 @@ export function Transcript({
                         variant === "phone" ? "text-[14.5px]" : "text-[15px]",
                         t.role === "agent"
                           ? cn("rounded-[20px] rounded-tl-md text-ink", variant === "phone" ? "bg-surface hairline shadow-[var(--shadow-soft)]" : "bg-surface-2")
-                          : "rounded-[20px] rounded-tr-md bg-navy text-white shadow-[0_6px_16px_-8px_rgba(0,46,110,0.6)] dark:bg-[#0f4aa0]",
+                          : "rounded-[20px] rounded-tr-md bg-navy text-white shadow-[0_4px_12px_-8px_rgba(0,46,110,0.5)] dark:bg-[#0f4aa0]",
                       )}
                     >
                       {t.text}
@@ -277,8 +277,8 @@ export function Transcript({
             )}
             {thinking && (
               <motion.div key="thinking" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} className="flex gap-2.5">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] text-white">
-                  <Sparkles className="size-3.5" />
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-navy text-white dark:bg-brand dark:text-[#00142e]">
+                  <Bot className="size-3.5" />
                 </span>
                 <div className={cn("rounded-[20px] rounded-tl-md px-4 py-2.5", variant === "phone" ? "bg-surface hairline" : "bg-surface-2")}>
                   <TypingDots />
@@ -305,7 +305,7 @@ export function OutcomeCard({ call, lang = "en", className }: { call: Call; lang
         className={cn("rounded-2xl bg-ok-soft/60 p-4 ring-1 ring-ok/15", className)}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ok">{hi ? "नतीजा" : "Outcome"}</span>
+          <span className="text-[12.5px] font-semibold text-ok">{hi ? "नतीजा" : "Outcome"}</span>
           <OutcomeChip choice={call.outcome.choice} lang={lang} />
           <span className="ml-auto text-[12px] text-ink-3 tabular">{fmtDur(call.duration_seconds)}</span>
         </div>

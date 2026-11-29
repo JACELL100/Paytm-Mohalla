@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/Toaster";
 import { api } from "@/lib/api";
 import { useDemoNow, useDemoState } from "@/lib/clock";
 import { cn, fmtDemoTime } from "@/lib/format";
+import { stripEmoji } from "@/lib/icons";
 import type { Pool } from "@/lib/types";
 import { heroPool, reportIssueQuick, runDirector } from "./actions";
 
@@ -32,12 +33,12 @@ function PoolSelect({ pools, value, onChange, label }: { pools: Pool[]; value: s
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={pools.length === 0}
-      className="h-10 min-w-0 flex-1 rounded-xl bg-surface-2 px-3 text-[13px] text-ink outline-none hairline focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
+      className="h-10 min-w-0 flex-1 rounded-full bg-surface-2 px-4 text-[13px] text-ink outline-none hairline focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
     >
       {pools.length === 0 && <option value="">None available</option>}
       {pools.map((p) => (
         <option key={p.id} value={p.id}>
-          {p.sku.emoji} {p.sku.name} · {p.committed_cases}/{p.target_cases}
+          {stripEmoji(p.sku.name)} · {p.committed_cases}/{p.target_cases}
         </option>
       ))}
     </select>
@@ -119,7 +120,7 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
       run("engine", () =>
         runDirector("Pool engine", () => api.runPoolEngine(), (r) =>
           r.created.length
-            ? { title: `${r.created.length} new ${r.created.length === 1 ? "pool" : "pools"} formed`, body: r.created.map((p) => `${p.sku.emoji} ${p.sku.name}`).join(", ") }
+            ? { title: `${r.created.length} new ${r.created.length === 1 ? "pool" : "pools"} formed`, body: r.created.map((p) => stripEmoji(p.sku.name)).join(", ") }
             : { title: "Pool engine ran", body: "No new clusters right now" },
         ),
       ),
@@ -212,11 +213,11 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98, transition: { duration: 0.18 } }}
             transition={{ type: "spring", stiffness: 380, damping: 34 }}
-            className="no-scrollbar pointer-events-auto mb-3 bg-surface/95 backdrop-blur-2xl max-h-[calc(100dvh-110px)] w-full max-w-[620px] origin-bottom overflow-y-auto rounded-[28px] p-5 shadow-[var(--shadow-float)] hairline"
+            className="no-scrollbar pointer-events-auto mb-3 max-h-[calc(100dvh-110px)] w-full max-w-[620px] origin-bottom overflow-y-auto rounded-[24px] bg-glass-strong p-5 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-float)] backdrop-blur-2xl backdrop-saturate-[1.8]"
           >
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-ink">Demo Director</p>
+                <p className="eyebrow">Demo Director</p>
                 <p className="mt-0.5 text-[17px] font-semibold tracking-[-0.02em] text-ink">Run the story on cue</p>
               </div>
               <button
@@ -300,7 +301,7 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
                   <p className="flex items-center gap-2 text-[13px] font-medium text-ink">
                     <PhoneOutgoing className="size-4 text-ink-3" /> AI calls the shops
                   </p>
-                  <p className="mt-1 text-[12px] text-ink-3">Distributor reports a delay on {fundPick ? `${fundPick.sku.emoji} ${fundPick.sku.name}` : "a funded pool"} → Mohalla Saathi phones every shop that agreed to calls.</p>
+                  <p className="mt-1 text-[12px] text-ink-3">Distributor reports a delay on {fundPick ? stripEmoji(fundPick.sku.name) : "a funded pool"} → Mohalla Saathi phones every shop that agreed to calls.</p>
                 </div>
               </div>
               <Button className="mt-3 w-full" variant="primary" loading={busy.issue} disabled={!fundPick} onClick={() => void issueCall()}>
@@ -357,14 +358,14 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
       {/* Dock */}
       <motion.div
         layout
-        className="glass pointer-events-auto flex items-center gap-1.5 rounded-full p-1.5 shadow-[var(--shadow-float)] hairline"
+        className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-glass-strong p-1.5 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-lift)] backdrop-blur-2xl backdrop-saturate-[1.8]"
       >
         <button
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           className="flex h-10 items-center gap-2 rounded-full pl-3 pr-3.5 text-[13px] font-medium text-ink transition hover:bg-surface-2"
         >
-          <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand to-navy text-white">
+          <span className="grid size-7 place-items-center rounded-full bg-navy text-white dark:bg-brand dark:text-[#00142e]">
             <Wand2 className="size-3.5" />
           </span>
           Demo Director
@@ -387,7 +388,7 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
           </Button>
         )}
         {(heroExpired || armedReset) && (
-          <Button size="sm" variant="danger" loading={busy.reset} onClick={() => void reset()} className={cn(heroExpired && !armedReset && "animate-pulse")}>
+          <Button size="sm" variant="danger" loading={busy.reset} onClick={() => void reset()} className={cn(heroExpired && !armedReset && "ring-1 ring-danger/40")}>
             <RotateCcw className="size-3.5" /> {armedReset ? "Confirm reset" : "Pool expired · Reset"}
           </Button>
         )}

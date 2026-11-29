@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core import clock
+from ..core.config import settings
 from ..chain.outbox import tx_ref
 from ..models import Merchant, PendingAction, Pool, PoolInvite
 from . import cache, credit, forecasts, nudges, pools
@@ -161,7 +162,10 @@ async def confirm(session: AsyncSession, m: Merchant, action_id: str) -> dict:
             raise HTTPException(404, "Pool not found")
         v = views[0]
         pool = v.pool
-        if pool.status == "open" and pool.deadline < clock.now():
+        # only a pool of this API's own mode is judged by its clock (like close_expired): a demo-mode API
+        # (demo clock weeks ahead) sharing the database must never fail a real pool
+        if (pool.status == "open" and pool.deadline < clock.now()
+                and bool(pool.is_simulated) == bool(settings.demo_mode)):
             await pools.fail_pool(session, pool, v.members)
             await session.commit()
         if pool.status != "open":

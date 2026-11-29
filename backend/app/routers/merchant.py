@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import secrets
 import uuid
 from typing import Literal
 
@@ -9,7 +8,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..chain.config import easscan_url
 from ..chain.outbox import tx_ref
 from ..core import clock
 from ..core.auth import CurrentUser, current_user, merchant_user
@@ -166,37 +164,34 @@ async def my_deliveries(user: CurrentUser = Depends(merchant_user), session: Asy
 @router.post("/m/deliveries/confirm")
 async def confirm_delivery(body: DeliveryConfirmBody, user: CurrentUser = Depends(merchant_user),
                            session: AsyncSession = Depends(get_session)):
-    m = user.merchant
-    data = qr.verify(body.qr_payload)
-    if data["m"] != str(m.id):
-        raise HTTPException(403, "This QR is for a different shop")
-    async with pools.POOL_LOCK:
-        views = await pools.load_views(session, Pool.id == pools._uuid(data["p"]), m.id, for_update=True,
-                                       refresh=True)
-        if not views:
-            raise HTTPException(404, "Pool not found")
-        v = views[0]
-        p, d = v.pool, v.delivery
-        if not d:
-            raise HTTPException(404, "No delivery for this shop in this pool")
-        if d.status == "pending" and d.qr_nonce != data["n"]:
-            raise HTTPException(409, "This QR was already used. Ask for a fresh one.")
-        res = await pools.confirm_delivery(session, p, m, members=v.members)
-        res["delivery"].qr_nonce = secrets.token_hex(8)  # single use
-        score, delta = await trust.refresh(session, m)
-        st = await cache.static(session)
-        sku = st.skus[p.sku_id]
-        hi, en = nudges.delivery_text(m, sku.name, sku.name_hi, res["commitment"].cases, res["payout_paise"], score,
-                                      delta)
-        await nudges.create(session, m, "delivery", hi, en, p.id, llm_ok=False)
-        await session.commit()
-    await telegram.notify_delivery_confirmed(
-        session, p, m, res["payout_paise"], res["fee_paise"], score, delta
-    )
-    return {"pool": pools.serialize_view(v, st, viewer=True), "tx": tx_ref(res["tx"]),
-            "payout_paise": res["payout_paise"], "fee_paise": res["fee_paise"],
-            "attestation_url": easscan_url(res["delivery"].attestation_uid),
-            "trust": {"score": score, "delta": delta}}
+    """The old HMAC QR (`MOHALLA1.…`, demo pools) is confirmed via legacy_confirm; anything else is treated as an
+    on-chain delivery QR (URL or hash) and decided `received` (services/delivery.py)."""
+    from ..services import delivery as dsvc
+
+    if dsvc.is_legacy_payload(body.qr_payload):
+        out = await dsvc.legacy_confirm(session, user.merchant, body.qr_payload)
+        p = await session.get(Pool, uuid.UUID(out["pool"]["id"]))
+        if p:
+            await telegram.notify_delivery_confirmed(
+                session, p, user.merchant, out["payout_paise"], out["fee_paise"],
+                out["trust"]["score"], out["trust"]["delta"],
+            )
+        return out
+    try:
+        r = await dsvc.decide(session, user.merchant, body.qr_payload, "received", None, None)
+    except dsvc.VoucherError as e:
+        await session.rollback()
+        raise HTTPException(400 if e.code in ("unknown_voucher", "not_mohalla_qr") else e.status, e.message) from e
+    if r.get("payout_paise") and r.get("trust"):
+        p = await session.get(Pool, uuid.UUID(r["pool"]["id"]))
+        if p:
+            await telegram.notify_delivery_confirmed(
+                session, p, user.merchant, r["payout_paise"], r["fee_paise"],
+                r["trust"]["score"], r["trust"]["delta"],
+            )
+    return {"pool": r["pool"], "tx": r["release_tx"], "payout_paise": r["payout_paise"], "fee_paise": r["fee_paise"],
+            "attestation_url": r["attestation_url"], "trust": r["trust"], "voucher": r["voucher"],
+            "decision_tx": r["decision_tx"]}
 
 
 @router.get("/trust/me")

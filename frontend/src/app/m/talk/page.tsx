@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Mic, Sparkles, Volume2 } from "lucide-react";
+import { ArrowUp, Mic, Volume2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { invalidate, useQuery } from "@/lib/query";
 import { useLang } from "@/lib/i18n";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/format";
 import { LangToggle, MHeader } from "@/components/merchant/MHeader";
 import { CallMeButton, LiveCallCard } from "@/components/merchant/calls";
 import { Waveform } from "@/components/merchant/Waveform";
+import { SPRING } from "@/components/merchant/bits";
+import { stripEmoji } from "@/lib/icons";
 import { ConfirmCard } from "@/components/merchant/ConfirmCard";
 import { toast } from "@/components/ui/Toaster";
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
@@ -38,7 +40,7 @@ function getRecognition(): Rec | null {
 let seq = 0;
 
 export default function TalkPage() {
-  const { lang, t } = useLang();
+  const { lang, t, tx } = useLang();
   const desktop = useMerchantLayout() === "desktop";
   const health = useQuery<Health>("health", api.health, { staleMs: 60000 });
   const [msgs, setMsgs] = useState<Msg[]>(() => [{ id: ++seq, role: "assistant", text: "", lang: "hi" }]);
@@ -61,7 +63,10 @@ export default function TalkPage() {
     interimRef.current = interim;
   }, [interim]);
 
-  const defaultSuggestions = lang === "hi" ? ["6 case daal do, paise baad mein dunga", "Kitna bachega?", "Mera trust score kya hai?", "Kaunse pool khule hain?"] : ["Add 6 cases, I'll pay later", "How much will I save?", "What's my trust score?", "Which pools are open?"];
+  const defaultSuggestions =
+    lang === "hi"
+      ? ["6 केस डाल दो, पैसे बाद में दूँगा", "कितना बचेगा?", "मेरा trust score क्या है?", "कौन से pool खुले हैं?"]
+      : ["Add 6 cases, I'll pay later", "How much will I save?", "What's my trust score?", "Which pools are open?"];
   const chips = suggestions.length ? suggestions : defaultSuggestions;
 
   useEffect(() => {
@@ -114,21 +119,22 @@ export default function TalkPage() {
             api
               .confirmAction(cid)
               .then(() => {
-                toast(lang === "hi" ? "Order पक्का हो गया" : "Order confirmed", { tone: "success" });
+                toast(tx("Order confirmed", "Order पक्का हो गया"), { tone: "success" });
                 void invalidate("m:");
                 void invalidate("pool:");
               })
-              .catch((e) => toast(lang === "hi" ? "पक्का नहीं हो पाया" : "Couldn't confirm", { body: errorMessage(e), tone: "error" }));
+              .catch((e) => toast(tx("Couldn't confirm", "पक्का नहीं हो पाया"), { body: errorMessage(e), tone: "error" }));
           }
         }
       } catch (e) {
-        setMsgs((m) => m.map((x) => (x.id === userId ? { ...x, pending: false, text: x.text === "…" ? "🎙️" : x.text } : x)));
-        toast(lang === "hi" ? "साथी जवाब नहीं दे पाया" : "Saathi couldn't answer", { body: errorMessage(e), tone: "error" });
+        const voiceNote = tx("Voice message", "आवाज़ संदेश");
+        setMsgs((m) => m.map((x) => (x.id === userId ? { ...x, pending: false, text: x.text === "…" ? voiceNote : x.text } : x)));
+        toast(tx("Saathi couldn't answer", "साथी जवाब नहीं दे पाया"), { body: errorMessage(e), tone: "error" });
       } finally {
         setThinking(false);
       }
     },
-    [lang, say],
+    [lang, say, tx],
   );
 
   const startListening = async () => {
@@ -239,7 +245,7 @@ export default function TalkPage() {
       const text = (m.final || interimRef.current).trim();
       setInterim("");
       if (text) void send({ text });
-      else toast(lang === "hi" ? "कुछ सुनाई नहीं दिया — फिर से बोलें" : "Didn't catch that — try again", { tone: "info" });
+      else toast(tx("Didn't catch that. Try again.", "कुछ सुनाई नहीं दिया। फिर से बोलें।"), { tone: "info" });
     }
   };
 
@@ -268,7 +274,7 @@ export default function TalkPage() {
     void stopListening();
   };
 
-  const intro = lang === "hi" ? "नमस्ते रमेश जी! मैं आपका Mohalla साथी हूँ। Pool, बचत या credit — कुछ भी पूछिए।" : "Namaste Ramesh ji! I'm your Mohalla Saathi. Ask me about pools, savings or credit.";
+  const intro = t("saathi_intro");
 
   const composer = (
     <div
@@ -278,19 +284,23 @@ export default function TalkPage() {
           : "pointer-events-auto mx-3 rounded-[28px] bg-[linear-gradient(180deg,transparent,var(--bg)_22%)] px-1 pt-6"
       }
     >
+      <p className={cn("mb-2 text-[12px] font-medium text-ink-3", desktop ? "px-1" : "px-2")}>{tx("Try saying", "ऐसे बोलें")}</p>
       <div className={desktop ? "mb-3 flex flex-wrap gap-2" : "no-scrollbar -mx-1 mb-3 flex gap-2 overflow-x-auto px-1"}>
-        {chips.map((c) => (
+        {chips.map((c, i) => (
           <motion.button
             key={c}
-            whileTap={{ scale: 0.95 }}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...SPRING, delay: Math.min(i, 6) * 0.04 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => void send({ text: c })}
-            className="h-9 shrink-0 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink-2 hairline shadow-[var(--shadow-soft)] transition hover:text-ink"
+            className="h-9 shrink-0 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink-2 hairline shadow-[var(--shadow-soft)] transition-colors hover:bg-surface-2 hover:text-ink"
           >
             {c}
           </motion.button>
         ))}
       </div>
-      <div className="glass flex items-center gap-3 rounded-[26px] p-2 pl-3 hairline shadow-[var(--shadow-lift)]">
+      <div className="glass flex items-center gap-3 rounded-full p-2 pl-5 hairline shadow-[var(--shadow-lift)]">
         <div className="relative flex-1">
           <AnimatePresence mode="wait">
             {listening ? (
@@ -323,7 +333,15 @@ export default function TalkPage() {
                   className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
                 />
                 {input.trim() && (
-                  <motion.button initial={{ scale: 0.6 }} animate={{ scale: 1 }} type="submit" aria-label="Send" className="grid size-9 place-items-center rounded-full bg-navy text-white">
+                  <motion.button
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={SPRING}
+                    whileTap={{ scale: 0.92 }}
+                    type="submit"
+                    aria-label={tx("Send", "भेजें")}
+                    className="grid size-9 place-items-center rounded-full bg-navy text-white dark:bg-brand dark:text-[#00142e]"
+                  >
                     <ArrowUp className="size-4" />
                   </motion.button>
                 )}
@@ -334,8 +352,8 @@ export default function TalkPage() {
         <div className="relative">
           {listening && (
             <>
-              <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/40" />
-              <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/30 [animation-delay:0.8s]" />
+              <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/25" />
+              <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/15 [animation-delay:0.8s]" />
             </>
           )}
           <motion.button
@@ -343,22 +361,23 @@ export default function TalkPage() {
             onPointerUp={onUp}
             onPointerLeave={() => listening && !media.current.toggle && void stopListening()}
             onContextMenu={(e) => e.preventDefault()}
-            animate={{ scale: listening ? 1.12 : 1 }}
+            animate={{ scale: listening ? 1.08 : 1 }}
+            whileHover={{ scale: listening ? 1.08 : 1.03 }}
             whileTap={{ scale: 0.94 }}
-            transition={{ type: "spring", stiffness: 500, damping: 24 }}
+            transition={{ type: "spring", stiffness: 500, damping: 30 }}
             aria-label={listening ? t("listening") : t("hold_to_talk")}
             aria-pressed={listening}
             className={cn(
-              "relative grid size-[60px] touch-none select-none place-items-center rounded-full text-white transition-colors",
-              listening ? "bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] shadow-[0_10px_30px_-6px_rgba(0,186,242,0.9)]" : "bg-[linear-gradient(135deg,#0A3D85,#002E6E)] shadow-[0_10px_24px_-8px_rgba(0,46,110,0.8)]",
+              "relative grid size-14 touch-none select-none place-items-center rounded-full text-white transition-colors duration-300",
+              listening ? "bg-brand shadow-[0_8px_24px_-8px_rgba(0,186,242,0.7)]" : "bg-navy shadow-[0_8px_20px_-10px_rgba(0,46,110,0.7)]",
             )}
           >
-            <Mic className="size-6" />
+            <Mic className="size-[22px]" strokeWidth={2} />
           </motion.button>
         </div>
       </div>
       <p className="mt-2 text-center text-[11.5px] text-ink-3">
-        {listening ? (toggleMode ? (lang === "hi" ? "रोकने के लिए फिर टैप करें" : "Tap again to stop") : lang === "hi" ? "छोड़ें तो भेज दूँगा" : "Release to send") : t("hold_to_talk")}
+        {listening ? (toggleMode ? tx("Tap again to stop", "रोकने के लिए फिर टैप करें") : tx("Release to send", "छोड़ें तो भेज दूँगा")) : t("hold_to_talk")}
       </p>
     </div>
   );
@@ -367,7 +386,7 @@ export default function TalkPage() {
     <div className={desktop ? "mx-auto flex w-full max-w-[720px] flex-col" : "flex min-h-full flex-col"}>
       <MHeader
         title={t("saathi")}
-        subtitle={<span className="inline-flex items-center gap-1"><Sparkles className="size-3" /> AI · हिंदी / Hinglish</span>}
+        subtitle={tx("Voice assistant · English, Hindi or Hinglish", "आवाज़ सहायक · हिंदी, English या Hinglish")}
         right={
           desktop ? (
             // The desktop top bar already has the language toggle.
@@ -388,25 +407,33 @@ export default function TalkPage() {
             <motion.div
               key={m.id}
               layout="position"
-              initial={{ opacity: 0, y: 12, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ type: "spring", stiffness: 380, damping: 30 }}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={SPRING}
               className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}
             >
               {m.role === "user" ? (
-                <div className={cn("max-w-[82%] rounded-[22px] rounded-br-md bg-navy px-4 py-2.5 text-[15px] leading-snug text-white shadow-[0_6px_16px_-8px_rgba(0,46,110,0.6)]", m.pending && "opacity-70")}>
-                  {m.pending ? <Dots light /> : m.text}
+                <div
+                  className={cn(
+                    "max-w-[82%] rounded-[22px] rounded-br-md bg-navy px-4 py-2.5 text-[15px] leading-snug text-white shadow-[0_4px_14px_-8px_rgba(0,46,110,0.55)]",
+                    m.pending && "opacity-70",
+                  )}
+                >
+                  {m.pending ? <Dots light /> : stripEmoji(m.text) || m.text}
                 </div>
               ) : (
                 <div className="max-w-[92%]">
                   <div className="rounded-[22px] rounded-bl-md bg-surface px-4 py-3 text-[15px] leading-relaxed text-ink hairline shadow-[var(--shadow-soft)]">
-                    <div className="flex items-start gap-2">
-                      <span className="flex-1">{i === 0 ? intro : m.text}</span>
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex-1">{i === 0 ? intro : stripEmoji(m.text)}</span>
                       {i > 0 && (
                         <button
-                          aria-label="Speak"
+                          aria-label={tx("Play reply", "जवाब सुनें")}
                           onClick={() => say(m.id, m.text, m.lang, null)}
-                          className={cn("mt-0.5 grid size-7 shrink-0 place-items-center rounded-full transition", speakingId === m.id ? "bg-brand text-white" : "bg-surface-2 text-ink-3 hover:text-ink")}
+                          className={cn(
+                            "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full transition-colors",
+                            speakingId === m.id ? "bg-brand text-white" : "bg-surface-2 text-ink-3 hover:bg-surface-3 hover:text-ink",
+                          )}
                         >
                           <Volume2 className={cn("size-3.5", speakingId === m.id && "animate-pulse")} />
                         </button>
@@ -421,7 +448,7 @@ export default function TalkPage() {
                       onSettled={() => {}}
                       onConfirmed={() => {
                         const id = ++seq;
-                        const text = lang === "hi" ? "हो गया रमेश जी! आपका order pool में जुड़ गया। Chain पर दर्ज हो रहा है।" : "Done, Ramesh ji! Your order is in the pool and being recorded on-chain.";
+                        const text = tx("Done, Ramesh ji! Your order is in the pool and being recorded on-chain.", "हो गया रमेश जी! आपका order pool में जुड़ गया। Chain पर दर्ज हो रहा है।");
                         setMsgs((ms) => [...ms, { id, role: "assistant", text, lang }]);
                         setSuggestions([]);
                         say(id, text, lang, null);
@@ -433,8 +460,8 @@ export default function TalkPage() {
             </motion.div>
           ))}
           {thinking && (
-            <motion.div key="thinking" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex">
-              <div className="rounded-[22px] rounded-bl-md bg-surface px-4 py-3 hairline">
+            <motion.div key="thinking" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SPRING} className="flex">
+              <div className="rounded-[22px] rounded-bl-md bg-surface px-4 py-3 hairline shadow-[var(--shadow-soft)]">
                 <Dots />
               </div>
             </motion.div>
@@ -462,10 +489,10 @@ function ActionBubble({ action, autoConfirm, onSettled, onConfirmed }: { action:
   const pool = useQuery<Pool>(`pool:${action.payload.pool_id}`, () => api.pool(action.payload.pool_id), { staleMs: 5000 });
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ delay: 0.25, type: "spring", stiffness: 320, damping: 28 }}
-      className="mt-2 rounded-[24px] bg-surface p-4 hairline shadow-[var(--shadow-lift)]"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...SPRING, delay: 0.2 }}
+      className="mt-2 rounded-3xl bg-surface p-4 hairline shadow-[var(--shadow-lift)]"
     >
       <ConfirmCard
         compact
