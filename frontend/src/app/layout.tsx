@@ -22,7 +22,13 @@ export const metadata: Metadata = {
   title: { default: "Paytm Mohalla — AI Buying Co-op for Neighbourhood Kiranas", template: "%s · Paytm Mohalla" },
   description:
     "One kirana is small. Fifty kiranas on one street buy like a supermarket chain. Mohalla forecasts demand, pools orders, holds money in escrow and offers Pool Credit — built for Paytm merchants.",
-  icons: { icon: "/icon.svg" },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/art/mohalla-logo.png", type: "image/png" },
+    ],
+    apple: "/art/mohalla-logo.png",
+  },
 };
 
 export const viewport: Viewport = {

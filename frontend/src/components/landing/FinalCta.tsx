@@ -13,10 +13,21 @@ export function FinalCta() {
 
   return (
     <section className="dark bg-[#020612] px-3 py-20 text-white sm:px-5 sm:py-28">
-      <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] border border-[#00BAF2]/30 bg-gradient-to-br from-[#003E9E] via-[#00225E] to-[#020817] px-6 py-16 text-center text-white shadow-[0_30px_90px_-20px_rgba(0,186,242,0.35)] sm:px-12 sm:py-24">
-        <div aria-hidden className="absolute -top-40 left-1/2 h-80 w-[90%] -translate-x-1/2 rounded-full bg-[#00BAF2]/25 blur-[90px]" />
-        <div aria-hidden className="bg-grid absolute inset-0 opacity-[0.1] [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
-        <div className="relative">
+      <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] border border-[#00BAF2]/30 bg-[#040B1A] px-6 py-16 text-center text-white shadow-[0_30px_90px_-20px_rgba(0,186,242,0.35)] sm:px-12 sm:py-24">
+        <img
+          src="/art/cta-bg.webp"
+          alt=""
+          role="presentation"
+          loading="lazy"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-right opacity-55"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,rgba(4,14,38,0.72)_0%,rgba(2,8,23,0.92)_78%)]"
+        />
+        <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 z-[2] opacity-25" />
+        <div aria-hidden className="absolute -top-40 left-1/2 z-[2] h-80 w-[90%] -translate-x-1/2 rounded-full bg-[#00BAF2]/20 blur-[90px]" />
+        <div className="relative z-10">
           <p lang="hi" className="lang-hi text-[15px] font-medium text-[#7CE0FF]">
             चलिए, मोहल्ले को मिलकर खरीदना सिखाएँ।
           </p>
@@ -67,7 +78,7 @@ export function Footer() {
     <footer className="dark border-t border-white/8 bg-[#020612] text-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="flex items-center gap-4">
-          <Logo size={24} paytmPrefix />
+          <Logo size={28} paytmPrefix tone="light" />
           <span className="text-[13px] text-[#7C91B8]">AI Buying Co-op · Team DotLocal</span>
         </div>
         <div className="text-[12.5px] leading-relaxed text-[#7C91B8] sm:text-right">

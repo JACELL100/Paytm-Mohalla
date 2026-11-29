@@ -17,7 +17,6 @@ import { LangToggle, SignOutButton } from "@/components/merchant/MHeader";
 import { CallMeRow, LiveCallCard } from "@/components/merchant/calls";
 import { EmptyPools } from "@/components/merchant/EmptyPools";
 import { FlashDealCard } from "@/components/merchant/FlashDealCard";
-import { SimulationBadge } from "@/components/ui/SimulationBadge";
 import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { RealDataRow, TopupButton } from "@/components/data/HomeBits";
 import { useMe } from "@/components/RoleGate";
@@ -54,10 +53,7 @@ export default function MerchantHome() {
     <div className="px-4">
       <header className="flex items-start justify-between px-1 pb-4 pt-4">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[13px] text-ink-3">
-            <span className="truncate">{h?.merchant.name ?? " "}</span>
-            <SimulationBadge compact />
-          </p>
+          <p className="truncate text-[13px] text-ink-3">{h?.merchant.name ?? " "}</p>
           <h1 className="mt-0.5 text-[26px] font-semibold leading-tight tracking-[-0.03em] text-ink">
             {greet}, {first} {t("ji")}
           </h1>
@@ -387,23 +383,34 @@ function DesktopHome({ h, now, title, onForecast }: { h: HomeResponse | undefine
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="flex flex-wrap items-end justify-between gap-4"
+        className="relative isolate flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-[28px] border border-[#00BAF2]/25 bg-[#040B1A] px-6 py-7 text-white shadow-[0_24px_60px_-24px_rgba(0,22,60,0.55)] sm:px-8"
       >
-        <div className="min-w-0">
-          <p className="truncate text-[14px] text-ink-3">
+        <img
+          src="/art/hero-bg.webp"
+          alt=""
+          role="presentation"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-right opacity-70"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(4,11,26,0.95)_0%,rgba(4,11,26,0.8)_50%,rgba(4,11,26,0.28)_100%)]"
+        />
+        <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 z-[2] opacity-25" />
+        <div className="relative z-10 min-w-0">
+          <p className="truncate font-mono text-[12px] uppercase tracking-[0.1em] text-[#7CE0FF]">
             {merchant?.name ?? " "}
             {area ? ` · ${area}` : ""}
           </p>
           {h ? (
-            <h1 className="mt-0.5 text-[30px] font-semibold leading-tight tracking-[-0.03em] text-ink">{title}</h1>
+            <h1 className="font-display mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em] text-white sm:text-[32px]">{title}</h1>
           ) : (
-            <Skeleton className="mt-1.5 h-9 w-80" />
+            <Skeleton className="mt-1.5 h-9 w-80 bg-white/10" />
           )}
-          <p className={cn("mt-1 text-[14.5px] text-ink-2", hi && "lang-hi")}>{L("overview")}</p>
+          <p className={cn("mt-1 text-[14.5px] text-[#B8C7E0]", hi && "lang-hi")}>{L("overview")}</p>
         </div>
         <Link
           href="/m/talk"
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-navy px-4 text-[14px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(0,46,110,0.6)] transition hover:bg-navy-2 dark:bg-brand dark:text-[#00142e]"
+          className="relative z-10 inline-flex h-11 items-center gap-2 rounded-full bg-[#00BAF2] px-5 text-[14px] font-bold text-[#040B1A] shadow-[0_10px_28px_-8px_rgba(0,186,242,0.85)] transition hover:bg-[#38D9FF]"
         >
           <Mic className="size-4" aria-hidden />
           <span className={hi ? "lang-hi" : undefined}>{L("talk_cta")}</span>

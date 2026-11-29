@@ -19,11 +19,10 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { RoleGate } from "@/components/RoleGate";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Sheet";
 import { Badge, Skeleton } from "@/components/ui/primitives";
-import { Toaster, toast } from "@/components/ui/Toaster";
+import { toast } from "@/components/ui/Toaster";
 import { errorMessage } from "@/lib/api";
 import { liveApi } from "@/lib/live";
 import { useDemoNow } from "@/lib/clock";
@@ -31,7 +30,7 @@ import { cn, fmtDemoTime, inr, mmss, pct } from "@/lib/format";
 import { invalidate, useQuery } from "@/lib/query";
 import type { CatalogueSku, DistributorProfile, Scheme, SchemeReach } from "@/lib/live-types";
 import type { Pool, Slab } from "@/lib/types";
-import { DashSkeleton, Header } from "./DistributorDashboard";
+import { DistributorShell } from "./DistributorDashboard";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const dayIso = (ms: number) => new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10);
@@ -646,12 +645,8 @@ function StartBody({ scheme, onClose }: { scheme: Scheme; onClose: () => void })
 
 export function SchemesPage() {
   return (
-    <div className="min-h-dvh bg-bg">
-      <RoleGate role="distributor" fallback={<DashSkeleton />}>
-        <Header />
-        <Schemes />
-      </RoleGate>
-      <Toaster />
-    </div>
+    <DistributorShell>
+      <Schemes />
+    </DistributorShell>
   );
 }

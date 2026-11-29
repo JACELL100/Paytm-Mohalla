@@ -93,13 +93,24 @@ export function LoginView() {
     <main className="relative grid min-h-dvh grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
       <Toaster />
       <BrandPanel />
-      <section className="relative flex min-h-dvh min-w-0 flex-col px-5 py-6 sm:px-10">
+      <section className="relative isolate flex min-h-dvh min-w-0 flex-col overflow-hidden bg-bg px-5 py-6 sm:px-10">
+        {/* Subtle alabaster architectural studio backdrop behind sign-in */}
+        <img
+          src="/art/app-light-bg.webp"
+          alt=""
+          role="presentation"
+          className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover opacity-55 dark:opacity-10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_45%,rgba(245,246,248,0.88)_0%,rgba(245,246,248,0.68)_100%)] dark:bg-[radial-gradient(ellipse_at_50%_45%,rgba(2,6,18,0.92)_0%,rgba(2,6,18,0.82)_100%)]"
+        />
         <div className="flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] text-ink-2 transition hover:text-ink">
             <ArrowLeft className="size-4" /> Home
           </Link>
           <span className="lg:hidden">
-            <Logo size={26} />
+            <Logo size={28} paytmPrefix />
           </span>
         </div>
 
@@ -379,38 +390,27 @@ function GoogleG() {
   );
 }
 
-/** Left brand panel: Diorama composite featuring the Marol street plate & 3D Paytm AI Soundbox. */
+/** Left brand panel: Diorama composite featuring the dusk Marol corner kirana plate. */
 function BrandPanel() {
   return (
-    <aside className="relative hidden overflow-hidden bg-[#040B1A] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <aside className="relative isolate hidden overflow-hidden bg-[#040B1A] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
       <img
-        src="/art/hero-bg.webp"
-        alt=""
-        role="presentation"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+        src="/art/login-bg.webp"
+        alt="Warm-lit Mumbai corner kirana storefront diorama at dusk"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center opacity-95"
       />
       <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(4,11,26,0.9)_0%,rgba(4,11,26,0.55)_50%,rgba(4,11,26,0.96)_100%)]"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(180deg,rgba(4,11,26,0.9)_0%,rgba(4,11,26,0.12)_42%,rgba(4,11,26,0.18)_62%,rgba(4,11,26,0.95)_100%)]"
       />
-      <div className="relative z-10">
-        <Link href="/" className="inline-flex items-center gap-2.5">
-          <Logo size={30} wordmark={false} />
-          <span className="font-display text-[19px] font-semibold tracking-[-0.02em]">
-            <span className="font-bold">Pay<span className="text-[#00BAF2]">tm</span></span> Mohalla
-          </span>
+      <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 z-[2] opacity-25" />
+      <div className="relative z-10 flex items-center justify-between">
+        <Link href="/" className="inline-flex items-center gap-2.5 rounded-xl">
+          <Logo size={34} paytmPrefix tone="light" />
         </Link>
-      </div>
-      <div className="relative z-10 mx-auto flex w-full max-w-[380px] items-center justify-center">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute size-72 rounded-full bg-[radial-gradient(closest-side,rgba(0,186,242,0.3),transparent_70%)]"
-        />
-        <img
-          src="/art/hero-soundbox.png"
-          alt="Paytm AI Soundbox diorama"
-          className="relative w-full max-w-[320px] object-contain drop-shadow-[0_28px_40px_rgba(0,0,0,0.7)]"
-        />
+        <span className="rounded-full border border-[#00BAF2]/30 bg-[#040B1A]/75 px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#7CE0FF] backdrop-blur-md">
+          Marol Cluster
+        </span>
       </div>
       <div className="relative z-10 max-w-md">
         <p className="font-display text-[28px] font-bold leading-[1.12] tracking-[-0.03em]">

@@ -34,13 +34,7 @@ export function Nav() {
           )}
         >
           <Link href="/" aria-label="Paytm Mohalla home" className="rounded-lg text-white">
-            <span className="inline-flex items-center gap-2">
-              <Logo size={26} wordmark={false} />
-              <span className="font-display text-[17px] font-bold tracking-[-0.02em] text-white">
-                Pay<span className="text-[#00BAF2]">tm</span>{" "}
-                <span className="font-semibold text-white/90">Mohalla</span>
-              </span>
-            </span>
+            <Logo size={28} paytmPrefix tone="light" />
           </Link>
           <ul className="hidden items-center gap-1 md:flex">
             {LINKS.map((l) => (

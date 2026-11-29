@@ -21,8 +21,24 @@ const ROWS: [string, string, string?][] = [
 
 export function ForPaytm() {
   return (
-    <section id="paytm" className="dark scroll-mt-24 bg-[#040B1A] py-24 text-white sm:py-32">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+    <section id="paytm" className="dark relative isolate scroll-mt-24 overflow-hidden bg-[#040B1A] py-24 text-white sm:py-32">
+      {/* Background plate: high-altitude Marol night grid with glowing cyan optical conduits */}
+      <img
+        src="/art/paytm-network-bg.webp"
+        alt=""
+        role="presentation"
+        loading="lazy"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-35"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_60%_45%,rgba(4,11,26,0.48)_0%,rgba(4,11,26,0.92)_76%)]"
+      />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-24 bg-gradient-to-b from-[#040B1A] to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-24 bg-gradient-to-t from-[#040B1A] to-transparent" />
+      <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 z-[3] opacity-25" />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
         <div className="max-w-2xl">
           <p className="inline-flex items-center gap-2 font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#52DCFF]">
             <span className="h-px w-5 bg-[#00BAF2]" />
@@ -44,7 +60,7 @@ export function ForPaytm() {
           </div>
 
           <div className="lg:col-span-5">
-            <div className="rounded-[28px] border border-[#00BAF2]/25 bg-gradient-to-br from-[#002E7A] via-[#031946] to-[#040B1A] p-7 shadow-[0_28px_70px_-20px_rgba(0,186,242,0.3)]">
+            <div className="rounded-[28px] border border-[#00BAF2]/25 bg-gradient-to-br from-[#002E7A]/90 via-[#031946]/92 to-[#040B1A]/95 p-7 backdrop-blur-xl shadow-[0_28px_70px_-20px_rgba(0,186,242,0.3)]">
               <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#7CE0FF]">
                 <span className="size-1.5 rounded-full bg-[#00E589]" />
                 Unit Economics · 1 Pool

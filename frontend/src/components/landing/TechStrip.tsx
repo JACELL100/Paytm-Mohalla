@@ -31,8 +31,16 @@ function Pill({ t }: { t: string }) {
 export function TechStrip() {
   const reduce = useReducedMotion();
   return (
-    <section aria-label="Technology" className="dark border-y border-white/8 bg-[#030817] py-14 text-white">
-      <Reveal className="mx-auto max-w-6xl px-5 text-center sm:px-8">
+    <section aria-label="Technology" className="dark relative isolate overflow-hidden border-y border-white/8 bg-[#030817] py-14 text-white">
+      <img
+        src="/art/distributor-bg.webp"
+        alt=""
+        role="presentation"
+        loading="lazy"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-20"
+      />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] bg-[#030817]/75" />
+      <Reveal className="relative z-10 mx-auto max-w-6xl px-5 text-center sm:px-8">
         <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#52DCFF]">
           Open Models · Open Rails · Real Telemetry
         </p>
@@ -41,13 +49,13 @@ export function TechStrip() {
         </p>
       </Reveal>
       {reduce ? (
-        <div className="mx-auto mt-8 flex max-w-5xl flex-wrap justify-center gap-2.5 px-5">
+        <div className="relative z-10 mx-auto mt-8 flex max-w-5xl flex-wrap justify-center gap-2.5 px-5">
           {STACK.map((t) => (
             <Pill key={t} t={t} />
           ))}
         </div>
       ) : (
-        <div className="relative mt-8 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+        <div className="relative z-10 mt-8 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
           <motion.div
             className="flex w-max gap-2.5 pr-2.5"
             animate={{ x: ["0%", "-50%"] }}

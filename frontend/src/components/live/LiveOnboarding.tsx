@@ -107,10 +107,19 @@ export function LiveOnboarding() {
   const o = opts.data;
 
   return (
-    <main className="min-h-dvh bg-bg">
+    <main className="relative isolate min-h-dvh overflow-hidden bg-bg">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
+        <img
+          src="/art/app-light-bg.webp"
+          alt=""
+          role="presentation"
+          className="h-full w-full object-cover opacity-55 dark:opacity-10"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(245,246,248,0.7)_0%,var(--bg)_85%)] dark:bg-[linear-gradient(180deg,rgba(2,6,18,0.88)_0%,var(--bg)_85%)]" />
+      </div>
       <Toaster />
       <header className="mx-auto flex max-w-3xl items-center justify-between px-5 py-6">
-        <Logo size={28} />
+        <Logo size={30} paytmPrefix />
         {role && role !== "ops" && (
           <div className="flex items-center gap-1.5" aria-label={`Step ${step + 1} of ${total}`}>
             {Array.from({ length: total }, (_, i) => (

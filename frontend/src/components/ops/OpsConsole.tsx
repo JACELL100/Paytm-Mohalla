@@ -16,7 +16,7 @@ import { mocksEnabled } from "@/lib/config";
 import { cn, fmtDemoTime } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import type { Health } from "@/lib/types";
-import { SimulationBadge, useLiveMode } from "@/components/ui/SimulationBadge";
+import { useLiveMode } from "@/components/ui/SimulationBadge";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toaster";
 import { errorMessage } from "@/lib/api";
@@ -86,7 +86,6 @@ function Header({ dark, toggle }: { dark: boolean; toggle: () => void }) {
         <div className="flex items-center gap-3">
           <Logo size={28} />
           <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[11.5px] font-semibold tracking-wide text-brand-ink">OPS</span>
-          <SimulationBadge />
           <span className="hidden text-[13px] text-ink-3 md:inline">{health.data && !health.data.demo_mode ? "Live · real shops only" : "Built for Paytm merchants · Marol cluster"}</span>
         </div>
         <div className="flex items-center gap-3">
@@ -260,7 +259,23 @@ export function OpsConsole() {
   const { dark, toggle } = useOpsTheme();
   return (
     <div className={cn(dark && "dark")}>
-      <div className="min-h-dvh bg-bg text-ink">
+      <div className="relative isolate min-h-dvh bg-bg text-ink">
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          <img
+            src={dark ? "/art/paytm-network-bg.webp" : "/art/app-light-bg.webp"}
+            alt=""
+            role="presentation"
+            className={cn("h-full w-full object-cover", dark ? "opacity-25" : "opacity-45")}
+          />
+          <div
+            className={cn(
+              "absolute inset-0",
+              dark
+                ? "bg-[linear-gradient(180deg,rgba(2,6,18,0.65)_0%,rgba(2,6,18,0.92)_42%,var(--bg)_75%)]"
+                : "bg-[linear-gradient(180deg,rgba(245,246,248,0.72)_0%,var(--bg)_65%)]",
+            )}
+          />
+        </div>
         <Header dark={dark} toggle={toggle} />
         <RoleGate role="ops" fallback={<ConsoleSkeleton />}>
           <Console dark={dark} />

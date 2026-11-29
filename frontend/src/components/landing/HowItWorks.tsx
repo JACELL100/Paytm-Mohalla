@@ -74,7 +74,21 @@ export function HowItWorks() {
     <section id="how" aria-label="How it works" className="dark relative bg-[#040B1A] text-white">
       <div ref={ref} style={{ height: `${STEPS.length * 70 + 40}vh` }} className="relative">
         <div className="sticky top-0 flex h-dvh items-center overflow-hidden">
-          <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 pt-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:pt-0">
+          {/* Background plate: night wholesale distribution hub */}
+          <img
+            src="/art/how-bg.webp"
+            alt=""
+            role="presentation"
+            loading="lazy"
+            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-55"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(4,11,26,0.95)_0%,rgba(4,11,26,0.82)_46%,rgba(4,11,26,0.62)_100%)]"
+          />
+          <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 z-[2] opacity-25" />
+
+          <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-6 px-5 pt-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:pt-0">
             {/* left: step list */}
             <div>
               <Eyebrow>Mission Sequence · 7 Layers</Eyebrow>

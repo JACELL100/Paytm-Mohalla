@@ -155,8 +155,15 @@ export function SoundboxCard({ nudges }: { nudges: Nudge[] }) {
   return (
     <section
       aria-label={t("soundbox")}
-      className="relative overflow-hidden rounded-[30px] bg-[linear-gradient(160deg,#0d1a33_0%,#071022_55%,#04070f_100%)] p-5 text-white shadow-[0_24px_50px_-20px_rgba(0,20,60,0.7),inset_0_1px_0_rgba(255,255,255,0.08)]"
+      className="relative isolate overflow-hidden rounded-[30px] bg-[linear-gradient(160deg,#0d1a33_0%,#071022_55%,#04070f_100%)] p-5 text-white shadow-[0_24px_50px_-20px_rgba(0,20,60,0.7),inset_0_1px_0_rgba(255,255,255,0.08)]"
     >
+      <img
+        src="/art/paytm-network-bg.webp"
+        alt=""
+        role="presentation"
+        className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover opacity-20 mix-blend-lighten"
+      />
+      <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 -z-10 opacity-20" />
       <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-[radial-gradient(circle,rgba(34,198,255,0.25),transparent_65%)]" />
       <div className="relative flex items-center gap-4">
         <Grille playing={playing && !reduce} />

@@ -10,7 +10,6 @@ import { LangToggle } from "@/components/merchant/MHeader";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { Badge, Skeleton } from "@/components/ui/primitives";
-import { SimulationBadge } from "@/components/ui/SimulationBadge";
 import { Toaster } from "@/components/ui/Toaster";
 import { WebCallLayer } from "@/components/webcall/WebCallLayer";
 import { signOut } from "@/lib/auth";
@@ -104,7 +103,6 @@ function Header() {
           <Badge tone="brand" className={cn("hidden xl:inline-flex", hi && "lang-hi")}>
             {DT.merchant[lang]}
           </Badge>
-          <SimulationBadge />
         </div>
         <Nav />
         <div className="flex shrink-0 items-center gap-2">
@@ -141,7 +139,16 @@ export function DesktopShell({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0 });
   }, [pathname]);
   return (
-    <div className="min-h-dvh bg-bg">
+    <div className="relative isolate min-h-dvh bg-bg">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <img
+          src="/art/app-light-bg.webp"
+          alt=""
+          role="presentation"
+          className="h-full w-full object-cover opacity-45 dark:opacity-10"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(245,246,248,0.72)_0%,rgba(245,246,248,0.94)_55%,var(--bg)_100%)] dark:bg-[linear-gradient(180deg,rgba(2,6,18,0.88)_0%,var(--bg)_65%)]" />
+      </div>
       <Header />
       <main className="mx-auto max-w-[1240px] px-6 py-8">{children}</main>
       {/* full-viewport layer for OverlayPortal sheets/docks */}

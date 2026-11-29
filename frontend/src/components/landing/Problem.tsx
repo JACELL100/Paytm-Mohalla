@@ -33,8 +33,29 @@ const LEDGER = [
 
 export function Problem() {
   return (
-    <section id="problem" className="relative scroll-mt-24 bg-[#F7F9FC] py-24 text-[#0B1220] sm:py-32">
-      <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-12 lg:gap-12">
+    <section id="problem" className="relative isolate scroll-mt-24 overflow-hidden bg-[#F7F9FC] py-24 text-[#0B1220] sm:py-32">
+      {/* Background plate: high-key alabaster Mumbai street corner fading into clean ledger space */}
+      <img
+        src="/art/problem-bg.webp"
+        alt=""
+        role="presentation"
+        loading="lazy"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-left opacity-80"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(247,249,252,0.12)_0%,rgba(247,249,252,0.82)_46%,rgba(247,249,252,0.97)_74%)] max-lg:bg-[linear-gradient(180deg,rgba(247,249,252,0.35)_0%,rgba(247,249,252,0.92)_45%,rgba(247,249,252,0.98)_100%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-20 bg-gradient-to-b from-[#F7F9FC] to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-20 bg-gradient-to-t from-[#F7F9FC] to-transparent"
+      />
+
+      <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-12 lg:gap-12">
         {/* Left: Sculpted 3D Kirana Cluster Diorama */}
         <motion.div
           initial={{ opacity: 0, y: 24 }}
@@ -43,7 +64,7 @@ export function Problem() {
           transition={{ duration: 0.85, ease: easeOutExpo }}
           className="relative lg:col-span-6"
         >
-          <div className="relative overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_50%_55%,#E6F4FE_0%,#EEF3FA_65%,#F7F9FC_100%)] p-6 ring-1 ring-[#0B1220]/8 sm:p-10">
+          <div className="relative overflow-hidden rounded-[32px] bg-white/80 p-6 ring-1 ring-[#0B1220]/10 backdrop-blur-md shadow-[0_28px_70px_-24px_rgba(0,41,112,0.16)] sm:p-10">
             <img
               src="/art/kirana-cluster.png"
               alt="Three miniature Mumbai kirana stores linked by glowing cyan pooled-buying arcs"

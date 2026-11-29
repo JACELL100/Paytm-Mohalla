@@ -82,8 +82,11 @@ export function Hero() {
       {/* z-5: Directional atmospheric scrim (protects stage-left editorial legibility) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[5] bg-[linear-gradient(90deg,rgba(4,11,26,0.97)_0%,rgba(4,11,26,0.9)_38%,rgba(4,11,26,0.48)_64%,rgba(4,11,26,0.18)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(4,11,26,0.94)_0%,rgba(4,11,26,0.82)_55%,rgba(4,11,26,0.95)_100%)]"
+        className="pointer-events-none absolute inset-0 z-[5] bg-[linear-gradient(90deg,rgba(4,11,26,0.94)_0%,rgba(4,11,26,0.78)_40%,rgba(4,11,26,0.34)_68%,rgba(4,11,26,0.12)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(4,11,26,0.92)_0%,rgba(4,11,26,0.76)_55%,rgba(4,11,26,0.94)_100%)]"
       />
+
+      {/* z-40: Subtle tactile film grain overlay unifying all diorama planes */}
+      <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 z-[40] opacity-30" />
 
       {/* z-15: Interleaved back masthead behind the 3D Soundbox cutout */}
       <motion.div

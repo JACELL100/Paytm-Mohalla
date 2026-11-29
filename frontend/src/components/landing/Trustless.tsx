@@ -30,8 +30,23 @@ const PILLARS = [
 
 export function Trustless() {
   return (
-    <section id="trust" className="scroll-mt-24 bg-[#F7F9FC] py-24 text-[#0B1220] sm:py-32">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+    <section id="trust" className="relative isolate scroll-mt-24 overflow-hidden bg-[#F7F9FC] py-24 text-[#0B1220] sm:py-32">
+      {/* Background plate: architectural platinum & cyan vault relief */}
+      <img
+        src="/art/trust-bg.webp"
+        alt=""
+        role="presentation"
+        loading="lazy"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-right opacity-85"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(247,249,252,0.98)_0%,rgba(247,249,252,0.92)_48%,rgba(247,249,252,0.22)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(247,249,252,0.96)_0%,rgba(247,249,252,0.9)_55%,rgba(247,249,252,0.35)_100%)]"
+      />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-16 bg-gradient-to-b from-[#F7F9FC] to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-16 bg-gradient-to-t from-[#F7F9FC] to-transparent" />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
           {/* Left: Escrow State Machine + Architectural Pillars */}
           <div className="lg:col-span-7">
@@ -91,7 +106,7 @@ export function Trustless() {
             transition={{ duration: 0.85, ease: easeOutExpo }}
             className="lg:col-span-5"
           >
-            <div className="relative overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_50%_45%,#E2F3FE_0%,#EDF3FA_65%,#F7F9FC_100%)] p-8 ring-1 ring-[#0B1220]/8">
+            <div className="relative overflow-hidden rounded-[32px] bg-white/80 p-8 ring-1 ring-[#0B1220]/10 backdrop-blur-md shadow-[0_28px_70px_-24px_rgba(0,41,112,0.18)]">
               <img
                 src="/art/escrow-vault.png"
                 alt="3D Escrow Vault cube with emerald verified shield and floating Delivery QR pass"

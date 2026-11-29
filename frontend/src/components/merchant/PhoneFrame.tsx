@@ -46,16 +46,20 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
   const m = me?.merchant ?? null;
   const area = m?.area_name?.trim();
   return (
-    <div className="relative min-h-dvh md:flex md:h-dvh md:items-center md:justify-center md:gap-16 md:overflow-clip md:bg-[#e9edf3] md:p-6">
-      {/* ambient background */}
+    <div className="relative min-h-dvh md:flex md:h-dvh md:items-center md:justify-center md:gap-16 md:overflow-clip md:bg-[#eef2f7] md:p-6">
+      {/* Art-directed alabaster studio backdrop */}
       <div aria-hidden className="pointer-events-none absolute inset-0 hidden md:block">
-        <div className="absolute -left-40 -top-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(0,186,242,0.28),transparent_65%)] blur-2xl" />
-        <div className="absolute -bottom-52 -right-40 size-[720px] rounded-full bg-[radial-gradient(circle,rgba(0,46,110,0.22),transparent_65%)] blur-2xl" />
-        <div className="absolute inset-0 bg-grid opacity-40 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
+        <img
+          src="/art/app-light-bg.webp"
+          alt=""
+          role="presentation"
+          className="h-full w-full object-cover opacity-85"
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(238,242,247,0.38)_0%,rgba(238,242,247,0.82)_85%)]" />
       </div>
 
       <aside className="relative z-10 hidden max-w-[300px] lg:block">
-        <Logo size={30} />
+        <Logo size={34} paytmPrefix />
         <p className={cn("mt-8 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-3", hi && "lang-hi")}>{hi ? "आपकी दुकान" : "Your shop"}</p>
         {m ? (
           <>

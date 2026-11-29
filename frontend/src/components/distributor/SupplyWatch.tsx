@@ -4,15 +4,14 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, ExternalLink, Radar, RefreshCw, Sparkles, TrendingUp, Truck, Users } from "lucide-react";
-import { RoleGate } from "@/components/RoleGate";
 import { Button } from "@/components/ui/Button";
 import { Badge, Skeleton } from "@/components/ui/primitives";
-import { Toaster, toast } from "@/components/ui/Toaster";
+import { toast } from "@/components/ui/Toaster";
 import { api, errorMessage } from "@/lib/api";
 import { cn, fmtDemoTime } from "@/lib/format";
 import { setQueryData, useQuery } from "@/lib/query";
 import type { SupplyDriver, SupplyEvidence, SupplyOverview, SupplyPoolAtRisk, SupplyRisk } from "@/lib/types";
-import { DashSkeleton, Header } from "./DistributorDashboard";
+import { DistributorShell } from "./DistributorDashboard";
 
 /*
  * Supply Risk Engine on the distributor screen: which products they supply (and which of their pools and
@@ -436,12 +435,8 @@ function Page() {
 
 export function SupplyWatchPage() {
   return (
-    <div className="min-h-dvh bg-bg">
-      <RoleGate role="distributor" fallback={<DashSkeleton />}>
-        <Header />
-        <Page />
-      </RoleGate>
-      <Toaster />
-    </div>
+    <DistributorShell>
+      <Page />
+    </DistributorShell>
   );
 }

@@ -11,7 +11,6 @@ import { Logo } from "@/components/ui/Logo";
 import { Badge, NumberTicker, Skeleton } from "@/components/ui/primitives";
 import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { Toaster } from "@/components/ui/Toaster";
-import { SimulationBadge } from "@/components/ui/SimulationBadge";
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/auth";
 import { cn, fmtDemoTime, inr, inrCompact, pct } from "@/lib/format";
@@ -43,7 +42,6 @@ export function Header() {
           <span className="hidden h-5 w-px bg-line-strong sm:block" />
           <span className="hidden truncate text-[14px] font-medium text-ink sm:inline">{me?.distributor?.name ?? me?.profile.display_name}</span>
           <Badge tone="brand" className="hidden md:inline-flex">Distributor</Badge>
-          <SimulationBadge />
         </div>
         <nav className="relative flex items-center gap-1 rounded-full bg-surface-2 p-1 text-[13px] font-medium" aria-label="Distributor sections">
           {tabs.map((t) => {
@@ -257,12 +255,41 @@ function Dashboard() {
   const settled = orders.data?.filter((o) => o.pool.status !== "funded") ?? [];
 
   return (
-    <main className="mx-auto max-w-[1240px] px-6 pb-24 pt-10">
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
-        <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-ink">Orders &amp; deliveries</h1>
-        <p className="mt-1 max-w-2xl text-[14.5px] text-ink-2">
-          Every order below is already paid into escrow. Show each shop its QR at handover — the scan releases that shop’s payment to you instantly.
-        </p>
+    <main className="mx-auto max-w-[1240px] px-6 pb-24 pt-8">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        className="relative isolate overflow-hidden rounded-[28px] border border-[#00BAF2]/25 bg-[#040B1A] px-6 py-7 text-white shadow-[0_24px_60px_-24px_rgba(0,22,60,0.55)] sm:px-8"
+      >
+        <img
+          src="/art/distributor-bg.webp"
+          alt=""
+          role="presentation"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-bottom opacity-70"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(90deg,rgba(4,11,26,0.94)_0%,rgba(4,11,26,0.78)_52%,rgba(4,11,26,0.35)_100%)]"
+        />
+        <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 z-[2] opacity-25" />
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7CE0FF]">
+              Dispatch &amp; Escrow Release
+            </p>
+            <h1 className="font-display mt-1.5 text-[28px] font-bold tracking-[-0.03em] text-white sm:text-[32px]">
+              Orders &amp; deliveries
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-[14.5px] text-[#B8C7E0]">
+              Every order below is already paid into escrow. Show each shop its QR at handover — the scan releases that shop’s payment to you instantly.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#00E589]/35 bg-[#00E589]/12 px-3.5 py-1.5 font-mono text-[11.5px] font-semibold text-[#00E589] backdrop-blur-md">
+            <span className="size-1.5 animate-pulse rounded-full bg-[#00E589]" />
+            {funded.length} READY TO SHIP
+          </span>
+        </div>
       </motion.div>
 
       <div className="mt-7">
@@ -369,14 +396,31 @@ export function DashSkeleton() {
   );
 }
 
-export function DistributorDashboard() {
+export function DistributorShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-bg">
+    <div className="relative isolate min-h-dvh bg-bg">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <img
+          src="/art/merchant-city-bg.webp"
+          alt=""
+          role="presentation"
+          className="h-full w-full object-cover opacity-30 dark:opacity-10"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(245,246,248,0.75)_0%,var(--bg)_65%)] dark:bg-[linear-gradient(180deg,rgba(2,6,18,0.88)_0%,var(--bg)_65%)]" />
+      </div>
       <RoleGate role="distributor" fallback={<DashSkeleton />}>
         <Header />
-        <Dashboard />
+        {children}
       </RoleGate>
       <Toaster />
     </div>
+  );
+}
+
+export function DistributorDashboard() {
+  return (
+    <DistributorShell>
+      <Dashboard />
+    </DistributorShell>
   );
 }
