@@ -16,7 +16,6 @@ import { MiniProgress, TrustRing } from "@/components/merchant/bits";
 import { LangToggle, SignOutButton } from "@/components/merchant/MHeader";
 import { CallMeRow, LiveCallCard } from "@/components/merchant/calls";
 import { EmptyPools } from "@/components/merchant/EmptyPools";
-import { SupplyWatchCard } from "@/components/merchant/SupplyRisk";
 import { SimulationBadge } from "@/components/ui/SimulationBadge";
 import { RealDataRow, TopupButton } from "@/components/data/HomeBits";
 import type { HomeResponse, Pool } from "@/lib/types";
@@ -138,8 +137,6 @@ export default function MerchantHome() {
             </div>
           </motion.section>
           )}
-
-          <SupplyWatchCard />
 
           <motion.div custom={5} variants={rise}>
             <RealDataRow />

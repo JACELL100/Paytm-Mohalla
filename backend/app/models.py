@@ -61,6 +61,7 @@ class Merchant(Base):
     h3_r8: Mapped[str] = mapped_column(String(20), index=True)
     h3_r7: Mapped[str] = mapped_column(String(20), index=True)
     area_name: Mapped[str] = mapped_column(String(80))
+    pincode: Mapped[str | None] = mapped_column(String(6))  # 6-digit Indian PIN the shop was set up with
     lang: Mapped[str] = mapped_column(String(4), default="hi")
     wallet_index: Mapped[int] = mapped_column(Integer, unique=True)
     wallet_address: Mapped[str] = mapped_column(String(42))
@@ -114,6 +115,7 @@ class Distributor(Base):
     name: Mapped[str] = mapped_column(String(120))
     coverage_h3: Mapped[list] = mapped_column(JSON, default=list)  # H3 res-7 cells
     categories: Mapped[list] = mapped_column(JSON, default=list)
+    pincodes: Mapped[list | None] = mapped_column(JSON)  # PINs the distributor serves (coverage_h3 is built from them)
     wallet_index: Mapped[int] = mapped_column(Integer, unique=True)
     wallet_address: Mapped[str] = mapped_column(String(42))
     phone: Mapped[str | None] = mapped_column(String(20))

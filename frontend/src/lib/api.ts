@@ -135,8 +135,9 @@ export const api = {
   creditOffer: (amount_paise: number) => get<CreditOffer>(`/credit/offer?amount_paise=${Math.round(amount_paise)}`),
   confirmAction: (id: string) => post<ConfirmResponse>(`/actions/${enc(id)}/confirm`),
   cancelAction: (id: string) => post<{ ok: true }>(`/actions/${enc(id)}/cancel`),
-  // Supply Risk Engine
+  // Supply Risk Engine (distributor / ops)
   supplyRisk: (all = false) => get<SupplyOverview>(`/supply-risk${all ? "?all=true" : ""}`),
+  supplyCheckNow: (all = false) => post<SupplyOverview>(`/supply-risk/refresh${all ? "?all=true" : ""}`),
   supplyRefresh: () => post<SupplyOverview>("/ops/supply-risk/refresh"),
   supplyScenario: (key: string) => post<SupplyOverview>(`/ops/supply-risk/scenarios/${enc(key)}`),
   supplyClear: () => del<SupplyOverview>("/ops/supply-risk/scenarios"),

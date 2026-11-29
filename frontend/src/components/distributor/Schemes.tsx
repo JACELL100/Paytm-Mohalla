@@ -56,6 +56,7 @@ function Schemes() {
   const active = list.filter((s) => s.active || s.valid_from > today);
   const archived = list.filter((s) => !s.active && s.valid_from <= today);
   const cover = profile.data?.coverage ?? [];
+  const pincodes = profile.data?.distributor.pincodes ?? [];
   const shops = cover.reduce((a, c) => a + c.merchants, 0);
 
   const archive = async (s: Scheme) => {
@@ -95,9 +96,18 @@ function Schemes() {
           <div>
             <p className="text-[12.5px] font-medium text-ink-3">Your coverage</p>
             {profile.data ? (
-              <p className="text-[16px] font-semibold tracking-[-0.01em] text-ink">
-                {cover.length} {cover.length === 1 ? "neighbourhood cell" : "neighbourhood cells"}
-              </p>
+              <>
+                <p className="text-[16px] font-semibold tracking-[-0.01em] text-ink">
+                  {pincodes.length > 0
+                    ? `${pincodes.length} ${pincodes.length === 1 ? "pincode" : "pincodes"} · ${cover.length} ${cover.length === 1 ? "cell" : "cells"}`
+                    : `${cover.length} ${cover.length === 1 ? "neighbourhood cell" : "neighbourhood cells"}`}
+                </p>
+                {pincodes.length > 0 && (
+                  <p className="mt-0.5 max-w-[320px] truncate text-[12.5px] text-ink-2 tabular" title={pincodes.join(", ")}>
+                    {pincodes.join(" · ")}
+                  </p>
+                )}
+              </>
             ) : (
               <Skeleton className="mt-1 h-5 w-40" />
             )}

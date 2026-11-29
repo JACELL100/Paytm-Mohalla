@@ -11,7 +11,6 @@ import { cn, inr, mmss } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { TxBadge } from "@/components/ui/TxBadge";
 import { toast } from "@/components/ui/Toaster";
-import { SupplyRiskBanner, summaryWithoutSupply } from "@/components/merchant/SupplyRisk";
 import type { ConfirmResponse, PendingAction, Sku } from "@/lib/types";
 
 function Row({ label, value, strong, tone }: { label: React.ReactNode; value: React.ReactNode; strong?: boolean; tone?: "ok" }) {
@@ -140,9 +139,8 @@ export function ConfirmCard({
             </div>
           )}
           <p className="rounded-2xl bg-surface-2 p-3.5 text-[14.5px] leading-relaxed text-ink">
-            {summaryWithoutSupply(lang === "hi" ? action.summary_hi : action.summary_en)}
+            {lang === "hi" ? action.summary_hi : action.summary_en}
           </p>
-          <SupplyRiskBanner risk={action.supply_risk} compact={compact} className="mt-2" />
           <div className="mt-2 divide-y divide-line">
             <Row label={t("cases")} value={p.cases} />
             <Row label={t("total")} value={inr(p.amount_paise)} strong />

@@ -1,4 +1,4 @@
-"""Supply Risk Engine: scoring rules, feed parsing, and the warning a merchant sees while ordering.
+"""Supply Risk Engine: scoring rules, feed parsing, and the warnings a distributor sees about what they supply.
 No network: feeds are parsed from a canned RSS string and the order-path checks use demo scenarios."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import pytest
 
 from app.services import supply_risk as sr
 
-from .conftest import M, O
+from .conftest import D, M, O
 from .test_api import cola
 
 
@@ -75,42 +75,52 @@ async def test_scenario_flags_products_with_reasons(client):
     assert {"status", "drivers", "products", "scenarios"} <= set(body)
     assert next(s for s in body["scenarios"] if s["key"] == "black_sea_war")["active"]
 
-    oil = (await client.get("/supply-risk/sunflower_oil_1l", headers=M)).json()["risk"]
+    oil = (await client.get("/supply-risk/sunflower_oil_1l", headers=D)).json()["risk"]
     assert oil["level"] == "high" and oil["delay_days"] >= 3
     assert oil["simulated"] is True and all(e["simulated"] for e in oil["evidence"])
     assert "Sunflower Oil 1L" in oil["reason_en"] and "सूरजमुखी तेल" in oil["reason_hi"]
     assert oil["drivers"][0]["key"] in ("edible_oil", "shipping_routes")
 
-    salt = (await client.get("/supply-risk/salt_1kg", headers=M)).json()["risk"]
+    salt = (await client.get("/supply-risk/salt_1kg", headers=D)).json()["risk"]
     assert salt["level"] == "low" and salt["delay_days"] == 0  # not exposed to Black Sea shipping
 
-    # the merchant list puts the riskiest products first
-    products = (await client.get("/supply-risk?all=true", headers=M)).json()["products"]
+    # the distributor list puts the riskiest products first
+    products = (await client.get("/supply-risk?all=true", headers=D)).json()["products"]
     assert products[0]["risk"]["level"] == "high"
     assert products[-1]["risk"]["level"] == "low"
 
 
-async def test_order_shows_supply_warning(client):
+async def test_distributor_sees_risk_on_its_pools_shops_do_not(client):
     await client.post("/ops/supply-risk/scenarios/sugar_crunch", headers=O)
     p = await cola(client)
-    assert p["supply_risk"]["level"] in ("medium", "high")  # visible on the pool before ordering
-
+    # the shop's pool card and order carry no supply warning: the engine is a distributor tool
+    assert p["supply_risk"] is None
     a = (await client.post(f"/pools/{p['id']}/commit", headers=M, json={"cases": 4, "use_credit": True})).json()
-    risk = a["supply_risk"]
-    assert risk["level"] in ("medium", "high") and risk["delay_days"] >= 1
-    assert "Supply alert:" in a["summary_en"] and "सप्लाई चेतावनी" in a["summary_hi"]
-    # the warning informs, it never blocks: the order still confirms
+    assert "supply_risk" not in a and "Supply alert" not in a["summary_en"]
     r = await client.post(f"/actions/{a['id']}/confirm", headers=M)
     assert r.status_code == 200, r.text
+
+    body = (await client.get("/supply-risk?all=true", headers=D)).json()
+    mine = next((x for x in body["my_pools"] if x["pool_id"] == p["id"]), None)
+    assert mine is not None and mine["risk"]["level"] in ("medium", "high")  # flagged on the distributor screen
+    assert mine["risk"]["simulated"] is True
+    orders = (await client.get("/d/orders", headers=D)).json()
+    assert all(o["pool"]["supply_risk"] is None or "level" in o["pool"]["supply_risk"] for o in orders)
 
 
 async def test_clearing_scenarios_removes_warning(client):
     await client.post("/ops/supply-risk/scenarios/sugar_crunch", headers=O)
     await client.delete("/ops/supply-risk/scenarios", headers=O)
-    p = await cola(client)
-    assert p["supply_risk"] is None or p["supply_risk"]["level"] == "low"
-    a = (await client.post(f"/pools/{p['id']}/commit", headers=M, json={"cases": 4, "use_credit": True})).json()
-    assert "Supply alert" not in a["summary_en"]
+    body = (await client.get("/supply-risk?all=true", headers=D)).json()
+    assert not any(x["risk"]["simulated"] for x in body["my_pools"])
+    cola_risk = next(x["risk"] for x in body["products"] if x["sku"]["name"] == "Cola 2L")
+    assert not cola_risk["simulated"]
+
+
+async def test_supply_risk_is_for_distributors_and_ops(client):
+    assert (await client.get("/supply-risk", headers=M)).status_code == 403
+    assert (await client.get("/supply-risk", headers=D)).status_code == 200
+    assert (await client.get("/supply-risk", headers=O)).status_code == 200
 
 
 async def test_scenarios_are_ops_only(client):

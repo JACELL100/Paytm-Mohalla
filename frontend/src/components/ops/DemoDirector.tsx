@@ -314,7 +314,7 @@ export function DemoDirector({ pools, onCallsStarted }: { pools: Pool[] | undefi
                 <Radar className="size-4 text-ink-3" /> Supply shock
               </p>
               <p className="mt-1 text-[12px] text-ink-3">
-                The Supply Risk Engine watches real news, commodity prices and weather. Inject a labelled, simulated event to see the warning a shop gets while ordering.
+                The Supply Risk Engine watches real news, commodity prices and weather. Inject a labelled, simulated event to see the live alert on the distributor’s Supply watch (/d/supply).
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {SUPPLY_SCENARIOS.map((s) => (

@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     starter_credit_paise: int = 1_500_000  # Pool Credit limit for shops with no sales history yet (₹15,000)
     nominatim_url: str = "https://nominatim.openstreetmap.org"
     geo_user_agent: str = "Mohalla/1.0 (Paytm hackathon prototype; reverse geocoding for shop onboarding)"
+    india_post_url: str = "https://api.postalpincode.in"  # pincode -> post offices (locality names); key-less
     background_jobs: bool = True
     job_interval_seconds: float = 10.0
     relayer_interval_seconds: float = 0.5

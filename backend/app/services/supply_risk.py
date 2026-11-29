@@ -35,6 +35,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import quote_plus
 
 from sqlalchemy import delete, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import settings
@@ -625,8 +626,17 @@ async def _prune(session: AsyncSession) -> None:
 
 
 async def reload(session: AsyncSession) -> None:
-    """Re-read signals from the database (cheap: one statement) and recompute."""
-    signals = await _read_all(session)
+    """Re-read signals from the database (cheap: one statement) and recompute.
+
+    Fails soft: if the table can't be read (e.g. migration 20261129_D not applied yet) the engine shows no
+    warnings instead of turning every page that asks for supply risk into a 500. It retries on the next call."""
+    try:
+        signals = await _read_all(session)
+    except SQLAlchemyError as e:
+        await session.rollback()  # the aborted transaction would break the request's later queries
+        log.warning("supply risk: could not read supply_signals (%s); showing no warnings",
+                    str(e).splitlines()[0][:200])
+        return
     async with _S.lock:
         _S.signals = signals
         _S.loaded = True

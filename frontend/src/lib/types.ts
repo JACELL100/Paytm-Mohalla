@@ -60,6 +60,7 @@ export interface Merchant {
   wallet_address: string;
   area_name?: string;
   h3_r7?: string;
+  pincode?: string | null;
   is_simulated?: boolean;
 }
 
@@ -70,6 +71,7 @@ export interface Distributor {
   phone?: string | null;
   coverage_h3?: string[];
   categories?: string[];
+  pincodes?: string[];
   is_simulated?: boolean;
 }
 
@@ -145,7 +147,7 @@ export type PoolStatus = "draft" | "open" | "funded" | "failed" | "settled";
 
 export interface Pool {
   id: string;
-  /** Supply Risk Engine verdict for this pool's product (null until the engine has data) */
+  /** Supply Risk Engine verdict for this pool's product: distributor / ops views only (null for shops) */
   supply_risk?: SupplyRisk | null;
   sku: Sku;
   distributor: { id: string; name: string };
@@ -215,8 +217,6 @@ export interface PendingAction {
     credit: CreditOffer | null;
     savings_paise: number;
   };
-  /** Supply Risk Engine verdict at the moment of ordering (null until the engine has data) */
-  supply_risk?: SupplyRisk | null;
   expires_at: string;
 }
 
@@ -273,6 +273,22 @@ export interface SupplyOverview {
   drivers: SupplyDriver[];
   products: { sku: Sku & { code: string }; risk: SupplyRisk }[];
   scenarios: { key: string; label: string; active: boolean }[];
+  /** distributor: their open / funded pools whose product is at risk, riskiest first */
+  my_pools: SupplyPoolAtRisk[];
+  /** distributor: the categories the list is limited to (null = everything) */
+  categories: string[] | null;
+}
+
+export interface SupplyPoolAtRisk {
+  pool_id: string;
+  status: PoolStatus;
+  sku: Sku & { code: string };
+  target_cases: number;
+  committed_cases: number;
+  shops: number;
+  delivery_deadline: string;
+  area_name: string | null;
+  risk: SupplyRisk;
 }
 
 export interface MeResponse {
