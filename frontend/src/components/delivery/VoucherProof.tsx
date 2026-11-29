@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductGlyph } from "@/lib/icons";
 import { motion } from "motion/react";
 import { Check, Clock3, ExternalLink, FileSignature, Loader2, PackageCheck, ShieldAlert, Store, Truck, Wallet, X } from "lucide-react";
 import { cn, inr } from "@/lib/format";
@@ -81,9 +82,7 @@ export function VoucherFacts({ v }: { v: Voucher }) {
   return (
     <div className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
       <div className="flex items-center gap-4">
-        <span className="grid size-16 shrink-0 place-items-center rounded-[20px] bg-surface-2 text-[34px]" aria-hidden>
-          {v.pool.sku.emoji}
-        </span>
+        <ProductGlyph className="size-16 rounded-[20px]" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[19px] font-semibold tracking-[-0.02em] text-ink">{v.pool.sku.name}</p>
           {v.pool.sku.name_hi && v.pool.sku.name_hi !== v.pool.sku.name && <p className="lang-hi truncate text-[13px] text-ink-3">{v.pool.sku.name_hi}</p>}

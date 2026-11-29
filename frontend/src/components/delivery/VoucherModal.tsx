@@ -107,7 +107,7 @@ export function VoucherModal({ target, onClose }: { target: VoucherTarget | null
           <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-brand-ink">Delivery QR · on-chain</p>
           <h2 className="mt-1 pr-10 text-[24px] font-semibold tracking-[-0.025em] text-ink">{d.merchant.name}</h2>
           <p className="mt-1 text-[14px] text-ink-2">
-            {target.pool.sku.emoji} {d.cases} {d.cases === 1 ? "case" : "cases"} of {target.pool.sku.name} · <span className="font-medium text-ink tabular">{inr(d.amount_paise)}</span>
+            {d.cases} {d.cases === 1 ? "case" : "cases"} of {target.pool.sku.name} · <span className="font-medium text-ink tabular">{inr(d.amount_paise)}</span>
           </p>
 
           {err && !v ? (

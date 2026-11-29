@@ -88,7 +88,7 @@ export function GmvChart({ kpis }: { kpis: OpsKpis | undefined }) {
   }
 
   return (
-    <div className="rounded-3xl bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
+    <div className="surface-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex gap-8">
           {(Object.keys(META) as Metric[]).map((k) => (
@@ -103,7 +103,7 @@ export function GmvChart({ kpis }: { kpis: OpsKpis | undefined }) {
             </div>
           ))}
         </div>
-        <div className="flex rounded-full bg-surface-2 p-1" role="tablist" aria-label="Chart metric">
+        <div className="flex rounded-full bg-surface-2 p-[3px] shadow-[inset_0_0_0_1px_var(--line)]" role="tablist" aria-label="Chart metric">
           {(Object.keys(META) as Metric[]).map((k) => (
             <button
               key={k}
@@ -111,15 +111,15 @@ export function GmvChart({ kpis }: { kpis: OpsKpis | undefined }) {
               aria-selected={metric === k}
               onClick={() => setMetric(k)}
               className={cn(
-                "relative h-8 rounded-full px-3.5 text-[12.5px] font-medium transition-colors",
+                "relative h-8 rounded-full px-3.5 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-200",
                 metric === k ? "text-ink" : "text-ink-3 hover:text-ink-2",
               )}
             >
               {metric === k && (
                 <motion.span
                   layoutId="ops-chart-tab"
-                  className="absolute inset-0 rounded-full bg-surface shadow-[var(--shadow-soft)] hairline"
-                  transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                  className="absolute inset-0 rounded-full bg-surface shadow-[0_0.5px_1px_hsl(var(--shadow-color)/0.12),0_2px_8px_-2px_hsl(var(--shadow-color)/0.12)] dark:bg-surface-3"
+                  transition={{ type: "spring", stiffness: 520, damping: 40 }}
                 />
               )}
               <span className="relative">{k === "gmv" ? "GMV" : "Savings"}</span>

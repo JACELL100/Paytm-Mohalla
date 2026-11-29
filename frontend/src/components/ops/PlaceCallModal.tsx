@@ -110,11 +110,11 @@ function Body({ prefill, onClose, onPlaced }: { prefill: PlaceCallPrefill; onClo
   return (
     <div>
       <div className="flex items-center gap-3 pr-8">
-        <span className="grid size-11 place-items-center rounded-full bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] text-white shadow-[0_10px_26px_-10px_rgba(0,186,242,0.9)]">
+        <span className="grid size-11 place-items-center rounded-full bg-brand text-white shadow-[0_6px_16px_-8px_rgba(0,150,200,0.6)]">
           <PhoneOutgoing className="size-[18px]" />
         </span>
         <div>
-          <p className="text-[19px] font-semibold tracking-[-0.02em] text-ink">Place a call</p>
+          <p className="title-tight text-[19px] text-ink">Place a call</p>
           <p className="text-[13px] text-ink-3">{prefill.label ?? "Mohalla Saathi dials from the venue phone's SIM."}</p>
         </div>
       </div>
@@ -209,11 +209,11 @@ function Body({ prefill, onClose, onPlaced }: { prefill: PlaceCallPrefill; onClo
       )}
 
       <div className="mt-5">
-        <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-3">Purpose</p>
+        <p className="eyebrow mb-2">Purpose</p>
         <div className="flex flex-wrap gap-1.5">
           {PURPOSES.map((p) => (
             <button key={p} type="button" onClick={() => setPurpose(p)} aria-pressed={purpose === p} className={cn("relative h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors", purpose === p ? "text-[#00213f]" : "bg-surface-2 text-ink-2 hover:text-ink")}>
-              {purpose === p && <motion.span layoutId="purpose-pill" className="absolute inset-0 rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+              {purpose === p && <motion.span layoutId="purpose-pill" className="absolute inset-0 rounded-full bg-brand" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
               <span className="relative">{PURPOSE[p].en}</span>
             </button>
           ))}
@@ -221,13 +221,13 @@ function Body({ prefill, onClose, onPlaced }: { prefill: PlaceCallPrefill; onClo
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-3">Language</p>
+        <p className="eyebrow">Language</p>
         <Seg id="lang" value={lang} onChange={(v) => setLang(v)} options={[{ v: "hi", label: <span className="lang-hi">हिन्दी</span> }, { v: "en", label: "English" }]} />
       </div>
 
       <p className="mt-5 flex items-start gap-2 text-[12.5px] leading-relaxed text-ink-3">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
-        {lineDown ? "The phone line is offline — the call waits in the queue until the worker reconnects." : "The agent says it's an AI in its first sentence and never asks for an OTP or PIN."}
+        {lineDown ? "The phone line is offline. The call waits in the queue until the worker reconnects." : "The agent says it's an AI in its first sentence and never asks for an OTP or PIN."}
       </p>
 
       <div className="mt-4 flex justify-end gap-2">

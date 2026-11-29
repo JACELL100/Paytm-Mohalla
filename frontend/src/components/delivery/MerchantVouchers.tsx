@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductGlyph } from "@/lib/icons";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ChevronRight, ExternalLink, QrCode, ScanLine, ShieldCheck, Truck } from "lucide-react";
@@ -46,7 +47,7 @@ export function DeliveryQrHomeCard({ lang, className }: { lang: Lang; className?
           <div className="min-w-0 flex-1">
             <p className={cn("text-[17px] font-semibold tracking-[-0.01em]", hi)}>{list.length > 1 ? `${list.length} ${T.arrived_n[lang]}` : T.arrived[lang]}</p>
             <p className="truncate text-[13px] text-white/75">
-              {first.pool.sku.emoji} {first.cases} {T.cases[lang]} {lang === "hi" ? first.pool.sku.name_hi ?? first.pool.sku.name : first.pool.sku.name} · {first.distributor.name}
+              {first.cases} {T.cases[lang]} {lang === "hi" ? first.pool.sku.name_hi ?? first.pool.sku.name : first.pool.sku.name} · {first.distributor.name}
             </p>
           </div>
           <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-white px-3.5 text-[13.5px] font-semibold text-[#002e6e]">
@@ -65,7 +66,7 @@ export function VoucherListItem({ v, lang }: { v: Voucher; lang: Lang }) {
   return (
     <li className="rounded-[22px] bg-surface p-3.5 hairline shadow-[var(--shadow-soft)]">
       <div className="flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-surface-2 text-[22px]">{v.pool.sku.emoji}</span>
+        <ProductGlyph />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p className={cn("truncate text-[15px] font-semibold text-ink", lang === "hi" && "lang-hi")}>{lang === "hi" ? v.pool.sku.name_hi ?? v.pool.sku.name : v.pool.sku.name}</p>

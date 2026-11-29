@@ -84,7 +84,7 @@ export function OpsDeliveryProofs() {
               {rows.map((v) => (
                 <tr key={v.voucher_hash} className="cursor-pointer transition hover:bg-surface-2/60" onClick={() => setHash(v.voucher_hash)}>
                   <td className="py-2.5 pr-3 font-medium text-ink">
-                    {v.pool.sku.emoji} {v.pool.sku.name}
+                    {v.pool.sku.name}
                   </td>
                   <td className="max-w-[160px] truncate py-2.5 pr-3 text-ink-2">{v.merchant.name}</td>
                   <td className="max-w-[160px] truncate py-2.5 pr-3 text-ink-2">{v.distributor.name}</td>

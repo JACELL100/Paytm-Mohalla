@@ -45,7 +45,6 @@ const WALLET_RE = /^0x[0-9a-fA-F]{40}$/;
 const FALLBACK_CENTER = { lat: 19.1136, lng: 72.8797 };
 
 type Pt = { lat: number; lng: number };
-type Tx = (en: string, hi: string) => string;
 
 function useGeolocate(onFound: (p: Pt) => void) {
   const { tx } = useLang();

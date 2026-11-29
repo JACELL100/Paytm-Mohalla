@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductGlyph } from "@/lib/icons";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -75,7 +76,7 @@ function VerifiedCard({ v, lang }: { v: Voucher; lang: Lang }) {
         <p className={cn("mt-0.5 text-[13.5px] text-ink-2", hi)}>{recording ? L.recording[lang] : L.verified_sub[lang]}</p>
       </div>
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2 p-3.5">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface text-[26px] hairline">{v.pool.sku.emoji}</span>
+        <ProductGlyph className="size-12 bg-surface hairline" />
         <div className="min-w-0 flex-1">
           <p className={cn("truncate text-[16px] font-semibold text-ink", lang === "hi" && v.pool.sku.name_hi && "lang-hi")}>{lang === "hi" ? v.pool.sku.name_hi ?? v.pool.sku.name : v.pool.sku.name}</p>
           <p className="flex items-center gap-1 truncate text-[12.5px] text-ink-3">
@@ -135,7 +136,7 @@ function Receipt({ r, lang, onAgain }: { r: Decided; lang: Lang; onAgain: () => 
       <VerifiedCheck tone={kind === "received" ? "ok" : "warn"} />
       <h2 className={cn("mt-2 text-[26px] font-semibold tracking-[-0.03em] text-ink", hi)}>{kind === "received" ? L.rec_full[lang] : kind === "partial" ? L.rec_part[lang] : L.rec_none[lang]}</h2>
       <p className="mt-1 text-[14px] text-ink-2">
-        {v.pool.sku.emoji} {v.pool.sku.name} · {v.decision?.cases_received ?? v.cases}/{v.cases} {L.cases[lang]}
+        {v.pool.sku.name} · {v.decision?.cases_received ?? v.cases}/{v.cases} {L.cases[lang]}
       </p>
 
       <div className="mt-5 w-full space-y-2.5 rounded-[26px] bg-surface p-5 text-left hairline shadow-[var(--shadow-soft)]">
