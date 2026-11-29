@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..core import clock
 from ..chain.outbox import tx_ref
 from ..models import Merchant, PendingAction, Pool, PoolInvite
-from . import cache, credit, forecasts, nudges, pools
+from . import cache, credit, forecasts, nudges, pools, supply_risk
 from .common import fmt_inr
 
 ACTION_TTL = timedelta(minutes=5)
@@ -47,6 +47,7 @@ def action_dict(a: PendingAction) -> dict:
     return {"id": str(a.id), "kind": a.kind, "summary_hi": a.summary_hi, "summary_en": a.summary_en,
             "payload": {"pool_id": p["pool_id"], "cases": p["cases"], "amount_paise": p["amount_paise"],
                         "use_credit": p["use_credit"], "credit": p.get("credit"), "savings_paise": p["savings_paise"]},
+            "supply_risk": p.get("supply_risk"),  # Supply Risk Engine verdict at the moment of ordering
             "expires_at": clock.iso(a.expires_at)}
 
 
@@ -106,9 +107,11 @@ async def propose_commit(session: AsyncSession, m: Merchant, pool: Pool | str | 
                 raise GuardrailError(f"Wallet has {fmt_inr(m.wallet_balance_paise)}, order needs {fmt_inr(amount)}, "
                                      f"and Pool Credit isn't available: {offer['reason_en']}")
 
+    sku = (await cache.static(session)).skus[pool.sku_id]
+    risk = supply_risk.for_sku(sku.code, sku.name, sku.name_hi)  # in-memory: no I/O on the order path
     payload = {"pool_id": str(pool.id), "cases": cases, "amount_paise": amount, "use_credit": use_credit,
                "credit": credit.public(offer), "savings_paise": savings,
-               "_decision": offer.get("_decision") if offer else None}
+               "_decision": offer.get("_decision") if offer else None, "supply_risk": risk}
     key = f"commit:{pool.id}:{cases}:{int(use_credit)}"
     for a in await open_actions(session, m):
         if a.payload.get("pool_id") == str(pool.id):
@@ -116,13 +119,15 @@ async def propose_commit(session: AsyncSession, m: Merchant, pool: Pool | str | 
                 return a, notes
             a.status = "cancelled"  # superseded by the new proposal
 
-    sku = (await cache.static(session)).skus[pool.sku_id]
     summary_hi = f"{cases} केस {sku.name_hi}, कुल {fmt_inr(amount)} ({fmt_inr(savings)} की बचत)।"
     summary_en = f"{cases} cases of {sku.name}, total {fmt_inr(amount)} (you save {fmt_inr(savings)})."
     if use_credit and offer:
         summary_hi += f" पूल क्रेडिट: {offer['rate_bps'] / 100:.1f}% सालाना, {offer['tenure_days']} दिन, रोज़ के सेटलमेंट से।"
         summary_en += (f" Pool Credit at {offer['rate_bps'] / 100:.1f}% a year for {offer['tenure_days']} days, "
                        f"repaid from daily settlements.")
+    if risk and risk["level"] != "low":  # read out by Saathi and the phone agent too
+        summary_hi += f" सप्लाई चेतावनी: {risk['reason_hi']}"
+        summary_en += f" Supply alert: {risk['reason_en']}"
     a = PendingAction(merchant_id=m.id, kind="commit", payload=payload, summary_hi=summary_hi, summary_en=summary_en,
                       idempotency_key=key, expires_at=clock.now() + ACTION_TTL, status="pending",
                       created_at=clock.now())

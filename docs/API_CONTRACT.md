@@ -438,3 +438,24 @@ Without credentials, test the webhook with the shared secret:
 New env vars (all optional): `SALES_UPLOAD_MAX_MB`, `SALES_MIN_DAYS_FOR_OWN_FORECAST`, `WEATHER_LIVE`,
 `WEATHER_CACHE_SECONDS`, `INVOICE_MAX_MB`, `VISION_TIMEOUT_SECONDS`, `TOPUP_DAILY_CAP_PAISE`, `PAYTM_MID`,
 `PAYTM_MERCHANT_KEY`, `PAYTM_WEBSITE`, `PAYTM_HOST`, `PAYTM_CALLBACK_URL`, `PAYTM_WEBHOOK_SECRET`.
+
+## Supply Risk Engine
+
+Watches news, commodity markets and the rain forecast; warns a merchant **while ordering** when a product may
+arrive late or cost more. It informs and never blocks an order. Code: `backend/app/services/supply_risk.py`.
+
+- `GET /supply-risk` (any role; `?all=true` for every category) -> `{status, drivers[], products[{sku, risk}], scenarios[]}`
+- `GET /supply-risk/{sku_code}` -> `{sku, risk}`
+- `POST /ops/supply-risk/refresh` (ops) re-fetch every feed now
+- `POST /ops/supply-risk/scenarios/{black_sea_war|truckers_strike|sugar_crunch}` (ops) inject a demo scenario
+- `DELETE /ops/supply-risk/scenarios` (ops) remove them
+
+`SupplyRisk` (also on every `Pool` as `supply_risk` and on `PendingAction` as `supply_risk`, `null` until the
+engine has data): `{sku_code, level: low|medium|high, score, delay_days, price_pressure, title_en, title_hi,
+reason_en, reason_hi, drivers[{key, label, label_hi, score, exposure, impact, ai}], evidence[{title, url, source,
+kind: news|market|weather|scenario, published_at, age_hours, simulated, severity}], simulated, ai, checked_at}`.
+
+When `level != low`, the action summary gets `" Supply alert: <reason_en>"` / `" सप्लाई चेतावनी: <reason_hi>"` appended
+so Saathi and the phone agent read it out. Evidence with `simulated: true` comes from a demo scenario and must be
+labelled as such.
+

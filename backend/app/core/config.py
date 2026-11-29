@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 8.0  # per Groq call (one retry)
     voice_llm_budget_seconds: float = 12.0  # whole voice turn; past this the rule-based parser answers
 
+    # supply risk engine (services/supply_risk.py): watches news + commodity markets + weather for supply shocks
+    supply_risk_enabled: bool = True  # background refresh loop (also needs BACKGROUND_JOBS)
+    supply_risk_refresh_minutes: float = 30.0  # how often to re-fetch news / market data
+    supply_risk_news_days: int = 14  # headlines older than this are ignored
+    supply_risk_llm: bool = True  # let the LLM (Groq) weigh headlines and write reasons; rules work without it
+    supply_risk_user_agent: str = "Mozilla/5.0 (compatible; MohallaSupplyWatch/1.0)"
+
     # phone calls (OpenLine SIM gateway on the venue laptop; the API only queues calls)
     openline_url: str = "http://127.0.0.1:8787"
     openline_api_key: str | None = None

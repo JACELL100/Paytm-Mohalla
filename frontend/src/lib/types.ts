@@ -145,6 +145,8 @@ export type PoolStatus = "draft" | "open" | "funded" | "failed" | "settled";
 
 export interface Pool {
   id: string;
+  /** Supply Risk Engine verdict for this pool's product (null until the engine has data) */
+  supply_risk?: SupplyRisk | null;
   sku: Sku;
   distributor: { id: string; name: string };
   target_cases: number;
@@ -213,7 +215,64 @@ export interface PendingAction {
     credit: CreditOffer | null;
     savings_paise: number;
   };
+  /** Supply Risk Engine verdict at the moment of ordering (null until the engine has data) */
+  supply_risk?: SupplyRisk | null;
   expires_at: string;
+}
+
+// ---------------------------------------------------------------- Supply Risk Engine
+export type SupplyLevel = "low" | "medium" | "high";
+
+export interface SupplyEvidence {
+  title: string;
+  url: string | null;
+  source: string | null;
+  kind: "news" | "market" | "weather" | "scenario";
+  published_at: string;
+  age_hours: number;
+  /** a Demo Director scenario, not real news: always label it */
+  simulated: boolean;
+  severity: number;
+}
+
+export interface SupplyRisk {
+  sku_code: string;
+  level: SupplyLevel;
+  score: number;
+  delay_days: number;
+  price_pressure: boolean;
+  title_en: string;
+  title_hi: string;
+  reason_en: string;
+  reason_hi: string;
+  drivers: { key: string; label: string; label_hi: string; score: number; exposure: number; impact: number; ai: boolean }[];
+  evidence: SupplyEvidence[];
+  simulated: boolean;
+  ai: boolean;
+  checked_at: string | null;
+}
+
+export interface SupplyDriver {
+  key: string;
+  label: string;
+  label_hi: string;
+  score: number;
+  rule_score: number;
+  news_score: number;
+  market_score: number;
+  ai: boolean;
+  reason_en: string;
+  reason_hi: string;
+  price_pressure: boolean;
+  signal_count: number;
+  evidence: SupplyEvidence[];
+}
+
+export interface SupplyOverview {
+  status: { enabled: boolean; loaded: boolean; computed_at: string | null; refreshed_at: string | null; sources: Record<string, string>; llm: boolean; signals: number };
+  drivers: SupplyDriver[];
+  products: { sku: Sku & { code: string }; risk: SupplyRisk }[];
+  scenarios: { key: string; label: string; active: boolean }[];
 }
 
 export interface MeResponse {

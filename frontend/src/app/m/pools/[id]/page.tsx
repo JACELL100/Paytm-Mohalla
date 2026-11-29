@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/Toaster";
 import { MHeader } from "@/components/merchant/MHeader";
 import { PoolProgress } from "@/components/merchant/PoolProgress";
 import { ConfirmCard } from "@/components/merchant/ConfirmCard";
+import { SupplyRiskBanner } from "@/components/merchant/SupplyRisk";
 import { Stepper, Switch } from "@/components/merchant/bits";
 import type { CreditOffer, DeliveryStatus, HomeResponse, PendingAction, Pool } from "@/lib/types";
 
@@ -268,6 +269,9 @@ export default function PoolPage() {
             {mine.commit_tx && <TxBadge tx={mine.commit_tx} lang={lang} className="mt-3" />}
           </section>
         )}
+
+        {/* supply risk: what the news and markets say about getting this product */}
+        {open && !committed && <SupplyRiskBanner risk={pool.supply_risk} showLow />}
 
         {/* join panel */}
         {open && remaining > 0 && (

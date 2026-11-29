@@ -420,5 +420,23 @@ class CallReminder(Base):
     created_at: Mapped[datetime] = mapped_column(TZDateTime)
 
 
+class SupplySignal(Base):
+    """One piece of evidence for the Supply Risk Engine (services/supply_risk.py): a news headline, a market
+    or weather reading, or a clearly labelled demo scenario. Risks per SKU are computed from these in memory."""
+
+    __tablename__ = "supply_signals"
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(64), unique=True)  # dedupe: news = hash(driver+link), market = ticker
+    driver: Mapped[str] = mapped_column(String(32), index=True)  # e.g. edible_oil, transport, wheat
+    kind: Mapped[str] = mapped_column(String(12))  # news | market | weather | scenario
+    title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(String(1000))
+    source: Mapped[str | None] = mapped_column(String(160))
+    severity: Mapped[float] = mapped_column(Float)  # 0..1: how bad for supply, before recency decay
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    published_at: Mapped[datetime] = mapped_column(TZDateTime)
+    fetched_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
 # real-data tables (sales uploads, test top-ups, Paytm webhook) live in their own module
 from . import models_data  # noqa: E402,F401
