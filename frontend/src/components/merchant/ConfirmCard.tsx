@@ -8,16 +8,26 @@ import { invalidate } from "@/lib/query";
 import { useLang } from "@/lib/i18n";
 import { useDemoNow } from "@/lib/clock";
 import { cn, inr, mmss } from "@/lib/format";
+import { ProductGlyph, stripEmoji } from "@/lib/icons";
 import { Button } from "@/components/ui/Button";
 import { TxBadge } from "@/components/ui/TxBadge";
 import { toast } from "@/components/ui/Toaster";
+import { SPRING } from "@/components/merchant/bits";
 import type { ConfirmResponse, PendingAction, Sku } from "@/lib/types";
 
 function Row({ label, value, strong, tone }: { label: React.ReactNode; value: React.ReactNode; strong?: boolean; tone?: "ok" }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-2">
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
       <span className="text-[14px] text-ink-2">{label}</span>
-      <span className={cn("tabular text-right", strong ? "text-[17px] font-semibold text-ink" : "text-[14.5px] font-medium text-ink", tone === "ok" && "text-ok")}>{value}</span>
+      <span
+        className={cn(
+          "tabular text-right",
+          strong ? "text-[17px] font-semibold tracking-[-0.015em] text-ink" : "text-[14.5px] font-medium text-ink",
+          tone === "ok" && "text-ok",
+        )}
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -25,23 +35,23 @@ function Row({ label, value, strong, tone }: { label: React.ReactNode; value: Re
 export function SuccessCheck({ size = 72 }: { size?: number }) {
   return (
     <motion.div
-      initial={{ scale: 0.5, opacity: 0 }}
+      initial={{ scale: 0.6, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 380, damping: 18 }}
-      className="relative grid place-items-center rounded-full bg-ok text-white shadow-[0_14px_30px_-10px_rgba(18,161,80,0.8)]"
+      transition={{ type: "spring", stiffness: 420, damping: 26 }}
+      className="relative grid place-items-center rounded-full bg-ok text-white shadow-[0_12px_28px_-12px_color-mix(in_oklab,var(--ok)_80%,transparent)]"
       style={{ width: size, height: size }}
     >
-      <span className="absolute inset-0 animate-pulse-ring rounded-full border-2 border-ok/50" />
-      <svg viewBox="0 0 24 24" width={size * 0.5} height={size * 0.5} fill="none" aria-hidden>
+      <span className="absolute inset-0 animate-pulse-ring rounded-full border border-ok/40" />
+      <svg viewBox="0 0 24 24" width={size * 0.46} height={size * 0.46} fill="none" aria-hidden>
         <motion.path
           d="M5 12.5l4.2 4.2L19 7"
           stroke="currentColor"
-          strokeWidth={2.8}
+          strokeWidth={2.6}
           strokeLinecap="round"
           strokeLinejoin="round"
           initial={{ pathLength: 0 }}
           animate={{ pathLength: 1 }}
-          transition={{ delay: 0.18, duration: 0.45, ease: "easeOut" }}
+          transition={{ delay: 0.15, duration: 0.4, ease: "easeOut" }}
         />
       </svg>
     </motion.div>
@@ -64,7 +74,7 @@ export function ConfirmCard({
   onCancel?: () => void;
   compact?: boolean;
 }) {
-  const { lang, t } = useLang();
+  const { lang, t, tx } = useLang();
   const now = useDemoNow();
   const [state, setState] = useState<"review" | "busy" | "done" | "cancelled">("review");
   const [result, setResult] = useState<ConfirmResponse | null>(null);
@@ -86,7 +96,7 @@ export function ConfirmCard({
       void invalidate("pool:");
     } catch (e) {
       setState("review");
-      toast(lang === "hi" ? "पक्का नहीं हो पाया" : "Couldn't confirm", { body: errorMessage(e), tone: "error" });
+      toast(tx("Couldn't confirm", "पक्का नहीं हो पाया"), { body: errorMessage(e), tone: "error" });
     }
   };
   // Voice "haan" → confirm without a tap.
@@ -108,37 +118,40 @@ export function ConfirmCard({
   return (
     <AnimatePresence mode="wait" initial={false}>
       {state === "done" && result ? (
-        <motion.div key="done" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center text-center">
-          <SuccessCheck size={compact ? 56 : 72} />
-          <p className={cn("mt-4 font-semibold tracking-[-0.02em] text-ink", compact ? "text-[18px]" : "text-[22px]")}>{t("you_are_in")}</p>
-          <p className="mt-1 text-[14px] text-ink-2">
-            {p.cases} {t("cases")} · {inr(p.amount_paise)} · <span className="text-ok">{t("you_save")} {inr(p.savings_paise)}</span>
+        <motion.div key="done" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="flex flex-col items-center text-center">
+          <SuccessCheck size={compact ? 52 : 68} />
+          <p className={cn("mt-4 font-semibold tracking-[-0.025em] text-ink", compact ? "text-[18px]" : "text-[22px]")}>{t("you_are_in")}</p>
+          <p className="tabular mt-1 text-[14px] text-ink-2">
+            {p.cases} {t("cases")} · {inr(p.amount_paise)} ·{" "}
+            <span className="font-medium text-ok">
+              {t("you_save")} {inr(p.savings_paise)}
+            </span>
           </p>
           <TxBadge tx={result.tx} lang={lang} className="mt-5 w-full text-left" />
           {result.loan && (
-            <p className="mt-3 text-[12.5px] text-ink-3">
+            <p className="tabular mt-3 text-[12.5px] text-ink-3">
               Pool Credit {inr(result.loan.amount_paise)} · {(result.loan.rate_bps / 100).toFixed(1)}% · {result.loan.tenure_days} {t("days")}
             </p>
           )}
         </motion.div>
       ) : state === "cancelled" ? (
         <motion.p key="x" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-2 text-center text-[13px] text-ink-3">
-          {lang === "hi" ? "रद्द किया गया" : "Cancelled"}
+          {tx("Cancelled", "रद्द किया गया")}
         </motion.p>
       ) : (
-        <motion.div key="review" exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.18 }}>
+        <motion.div key="review" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
           {sku && (
-            <div className="mb-3 flex items-center gap-3">
-              <span className="grid size-12 place-items-center rounded-2xl bg-surface-2 text-[26px]">{sku.emoji}</span>
-              <div>
-                <p className="text-[16px] font-semibold text-ink">{sku.name}</p>
-                <p className="text-[13px] text-ink-3">
-                  {p.cases} × {sku.case_size} units
+            <div className="mb-4 flex items-center gap-3">
+              <ProductGlyph category={sku.category} className={compact ? "size-11 rounded-[14px]" : "size-12 rounded-[16px]"} />
+              <div className="min-w-0">
+                <p className="truncate text-[16px] font-semibold tracking-[-0.015em] text-ink">{sku.name}</p>
+                <p className="tabular text-[13px] text-ink-3">
+                  {p.cases} × {sku.case_size} {t("units")}
                 </p>
               </div>
             </div>
           )}
-          <p className="rounded-2xl bg-surface-2 p-3.5 text-[14.5px] leading-relaxed text-ink">{lang === "hi" ? action.summary_hi : action.summary_en}</p>
+          <p className="rounded-2xl bg-surface-2 px-4 py-3.5 text-[14.5px] leading-relaxed text-ink">{stripEmoji(lang === "hi" ? action.summary_hi : action.summary_en)}</p>
           <div className="mt-2 divide-y divide-line">
             <Row label={t("cases")} value={p.cases} />
             <Row label={t("total")} value={inr(p.amount_paise)} strong />
@@ -150,13 +163,20 @@ export function ConfirmCard({
                 <Row label={t("tenure")} value={`${p.credit.tenure_days} ${t("days")}`} />
               </>
             )}
-            {!p.use_credit && <Row label={lang === "hi" ? "भुगतान" : "Payment"} value={t("from_wallet")} />}
+            {!p.use_credit && <Row label={tx("Payment", "भुगतान")} value={t("from_wallet")} />}
           </div>
-          <div className="mt-3 space-y-1.5 text-[12.5px] leading-snug text-ink-3">
-            <p className="flex gap-2"><ShieldCheck className="mt-px size-3.5 shrink-0 text-ok" /> {t("escrow_note")}</p>
-            <p className="flex gap-2"><Fuel className="mt-px size-3.5 shrink-0 text-brand-ink" /> {t("no_gas")}</p>
+          <div className="mt-3 space-y-2 rounded-2xl bg-surface-2/60 px-4 py-3 text-[12.5px] leading-snug text-ink-3">
+            <p className="flex gap-2">
+              <ShieldCheck className="mt-px size-3.5 shrink-0 text-ok" strokeWidth={2} aria-hidden /> {t("escrow_note")}
+            </p>
+            <p className="flex gap-2">
+              <Fuel className="mt-px size-3.5 shrink-0 text-brand-ink" strokeWidth={2} aria-hidden /> {t("no_gas")}
+            </p>
             {now > 0 && left > 0 && (
-              <p className="flex gap-2"><Clock className="mt-px size-3.5 shrink-0" /> {lang === "hi" ? "ऑफ़र खत्म होगा" : "Offer expires in"} <span className="tabular">{mmss(left)}</span></p>
+              <p className="flex gap-2">
+                <Clock className="mt-px size-3.5 shrink-0" strokeWidth={2} aria-hidden /> {tx("Offer expires in", "ऑफ़र खत्म होगा")}{" "}
+                <span className="tabular font-medium text-ink-2">{mmss(left)}</span>
+              </p>
             )}
           </div>
           <div className={cn("mt-5 grid gap-2.5", compact ? "grid-cols-[1fr_1.6fr]" : "grid-cols-[1fr_2fr]")}>
@@ -164,7 +184,7 @@ export function ConfirmCard({
               {t("cancel")}
             </Button>
             <Button variant="primary" size="lg" onClick={confirm} loading={state === "busy"}>
-              {t("confirm")} · {inr(p.amount_paise)}
+              {t("confirm")} · <span className="tabular">{inr(p.amount_paise)}</span>
             </Button>
           </div>
         </motion.div>

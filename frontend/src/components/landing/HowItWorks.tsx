@@ -3,63 +3,89 @@
 import { AnimatePresence, motion, useMotionValueEvent, useScroll, useSpring } from "motion/react";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/format";
-import { easeOutExpo } from "@/lib/motion";
+import { useLang } from "@/lib/i18n";
+import { spring } from "@/components/ui/motion";
 import { Eyebrow } from "./Reveal";
 import { CreditViz, EscrowViz, ForecastViz, PoolViz, QrViz, TrustViz, VoiceViz } from "./HowVisuals";
 
-const STEPS = [
+type Tx = (en: string, hi: string) => string;
+
+const steps = (tx: Tx) => [
   {
-    k: "Forecast",
-    hi: "अनुमान",
-    title: "Knows what you’ll sell before you do",
-    body: "Chronos-2 forecasts each shop’s Paytm sales, split by category and lifted by festivals. Every number comes with a plain-language reason.",
+    id: "forecast",
+    k: tx("Forecast", "अनुमान"),
+    title: tx("Knows what you’ll sell before you do", "आपसे पहले जानता है कि क्या बिकेगा"),
+    body: tx(
+      "Chronos-2 forecasts each shop’s Paytm sales, split by category and lifted by festivals. Every number comes with a plain-language reason.",
+      "Chronos-2 हर दुकान की Paytm बिक्री का अनुमान लगाता है — श्रेणी के हिसाब से, त्योहारों को ध्यान में रखकर। हर आँकड़े के साथ आसान भाषा में वजह भी।",
+    ),
     Viz: ForecastViz,
   },
   {
-    k: "Pool",
-    hi: "पूल",
-    title: "Nearby shops become one big order",
-    body: "The pool engine groups shops on the same streets that need the same item, and sets a target at the distributor’s next discount slab.",
+    id: "pool",
+    k: tx("Pool", "पूल"),
+    title: tx("Nearby shops become one big order", "पास की दुकानें मिलकर एक बड़ा order"),
+    body: tx(
+      "The pool engine groups shops on the same streets that need the same item, and sets a target at the distributor’s next discount slab.",
+      "Pool engine एक ही गलियों की उन दुकानों को जोड़ता है जिन्हें एक जैसा माल चाहिए, और distributor के अगले छूट slab पर लक्ष्य रखता है।",
+    ),
     Viz: PoolViz,
   },
   {
-    k: "Commit by voice",
-    hi: "बोलकर",
-    title: "Say it in Hindi. Tap confirm.",
-    body: "Mohalla Saathi understands Hindi and Hinglish, proposes the order, and never moves money without an explicit confirm.",
+    id: "voice",
+    k: tx("Commit by voice", "बोलकर order"),
+    title: tx("Say it in Hindi. Tap confirm.", "हिंदी में बोलिए। Confirm दबाइए।"),
+    body: tx(
+      "Mohalla Saathi understands Hindi and Hinglish, proposes the order, and never moves money without an explicit confirm.",
+      "Mohalla Saathi हिंदी और Hinglish समझता है, order सुझाता है, और आपकी साफ़ हाँ के बिना कभी पैसा नहीं हिलाता।",
+    ),
     Viz: VoiceViz,
   },
   {
-    k: "Pool Credit",
-    hi: "क्रेडिट",
-    title: "Short on cash? Pay later.",
-    body: "An instant, explainable working-capital offer for exactly this order — repaid in small cuts from daily settlements.",
+    id: "credit",
+    k: tx("Pool Credit", "Pool क्रेडिट"),
+    title: tx("Short on cash? Pay later.", "पैसे कम हैं? बाद में दीजिए।"),
+    body: tx(
+      "An instant, explainable working-capital offer for exactly this order — repaid in small cuts from daily settlements.",
+      "ठीक इसी order के लिए तुरंत, साफ़-साफ़ समझाया गया उधार — रोज़ के settlement से छोटी-छोटी किस्तों में वापस।",
+    ),
     Viz: CreditViz,
   },
   {
-    k: "Escrow",
-    hi: "एस्क्रो",
-    title: "All or nothing. Nobody holds the money.",
-    body: "Commitments sit in a smart-contract escrow on Sepolia. If the pool fills, the slab is locked. If not, everyone is refunded.",
+    id: "escrow",
+    k: tx("Escrow", "एस्क्रो"),
+    title: tx("All or nothing. Nobody holds the money.", "सब या कुछ नहीं। पैसा किसी के हाथ में नहीं।"),
+    body: tx(
+      "Commitments sit in a smart-contract escrow on Sepolia. If the pool fills, the slab is locked. If not, everyone is refunded.",
+      "Commitment Sepolia पर smart-contract escrow में रहते हैं। Pool भरा तो slab पक्का, नहीं तो सबको पूरा पैसा वापस।",
+    ),
     Viz: EscrowViz,
   },
   {
-    k: "Delivery QR",
-    hi: "डिलीवरी",
-    title: "Scan on delivery. Get paid on delivery.",
-    body: "The shop scans the distributor’s QR at the door. That releases its share — minus a 1% fee — straight from escrow.",
+    id: "qr",
+    k: tx("Delivery QR", "डिलीवरी QR"),
+    title: tx("Scan on delivery. Get paid on delivery.", "डिलीवरी पर scan, डिलीवरी पर भुगतान।"),
+    body: tx(
+      "The shop scans the distributor’s QR at the door. That releases its share — minus a 1% fee — straight from escrow.",
+      "दुकानदार दरवाज़े पर distributor का QR scan करता है। उसका हिस्सा — 1% fee घटाकर — सीधे escrow से जारी हो जाता है।",
+    ),
     Viz: QrViz,
   },
   {
-    k: "Trust Score",
-    hi: "भरोसा",
-    title: "Every honoured order builds credit",
-    body: "Deliveries and commitments become on-chain attestations — a Trade Trust Score anyone can verify, and the shop can carry anywhere.",
+    id: "trust",
+    k: tx("Trust Score", "भरोसा स्कोर"),
+    title: tx("Every honoured order builds credit", "हर निभाया order साख बढ़ाता है"),
+    body: tx(
+      "Deliveries and commitments become on-chain attestations — a Trade Trust Score anyone can verify, and the shop can carry anywhere.",
+      "डिलीवरी और commitment on-chain attestation बनते हैं — एक Trade Trust Score जिसे कोई भी जाँच सकता है और दुकान कहीं भी ले जा सकती है।",
+    ),
     Viz: TrustViz,
   },
 ];
 
 export function HowItWorks() {
+  const { tx } = useLang();
+  const STEPS = steps(tx);
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 40, mass: 0.4 });
@@ -77,9 +103,10 @@ export function HowItWorks() {
           <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 pt-16 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:pt-0">
             {/* left: step list */}
             <div>
-              <Eyebrow>How it works</Eyebrow>
-              <h2 className="mt-3 text-[26px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[44px]">
-                Seven steps. <span className="hidden text-ink-3 sm:inline">One tap for the shopkeeper.</span>
+              <Eyebrow>{tx("How it works", "कैसे काम करता है")}</Eyebrow>
+              <h2 className="display mt-3 text-[28px] text-ink sm:text-[44px]">
+                {tx("Seven steps.", "सात कदम।")}{" "}
+                <span className="hidden text-ink-3 sm:inline">{tx("One tap for the shopkeeper.", "दुकानदार के लिए बस एक tap।")}</span>
               </h2>
 
               {/* desktop list */}
@@ -91,28 +118,23 @@ export function HowItWorks() {
                   style={{ scaleY: progress, height: "calc(100% - 16px)" }}
                 />
                 {STEPS.map((s, i) => (
-                  <li key={s.k} className="relative pl-10">
+                  <li key={s.id} className="relative pl-10">
                     <span
                       className={cn(
-                        "absolute left-0 top-[9px] grid size-[23px] place-items-center rounded-full text-[11px] font-semibold transition-colors duration-500",
-                        i < active && "bg-brand text-white",
-                        i === active && "bg-navy text-white ring-4 ring-brand-soft",
+                        "tabular absolute left-0 top-[9px] grid size-[23px] place-items-center rounded-full text-[11px] font-semibold transition-colors duration-500",
+                        i < active && "bg-brand-soft text-brand-ink",
+                        i === active && "bg-navy text-white ring-4 ring-brand-soft dark:bg-brand dark:text-[#00142e]",
                         i > active && "bg-surface text-ink-3 hairline",
                       )}
                     >
                       {i + 1}
                     </span>
-                    <div className={cn("py-2 transition-opacity duration-500", i === active ? "opacity-100" : "opacity-45")}>
-                      <p className="flex items-baseline gap-2 text-[17px] font-semibold tracking-[-0.015em] text-ink">
-                        {s.k}
-                        <span lang="hi" className="lang-hi text-[13px] font-normal text-ink-3">
-                          {s.hi}
-                        </span>
-                      </p>
+                    <div className={cn("py-2 transition-opacity duration-500", i === active ? "opacity-100" : "opacity-40")}>
+                      <p className="text-[17px] font-semibold tracking-[-0.015em] text-ink">{s.k}</p>
                       <motion.div
                         initial={false}
                         animate={{ height: i === active ? "auto" : 0, opacity: i === active ? 1 : 0 }}
-                        transition={{ duration: 0.45, ease: easeOutExpo }}
+                        transition={spring}
                         className="overflow-hidden"
                       >
                         <p className="max-w-md pt-1.5 text-[15px] leading-relaxed text-ink-2">{s.body}</p>
@@ -127,22 +149,25 @@ export function HowItWorks() {
                 <div className="flex gap-1.5" aria-hidden>
                   {STEPS.map((s, i) => (
                     <span
-                      key={s.k}
+                      key={s.id}
                       className={cn("h-1 flex-1 rounded-full transition-colors duration-500", i <= active ? "bg-brand" : "bg-surface-3")}
                     />
                   ))}
                 </div>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
-                    key={step.k}
+                    key={step.id}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.3 }}
+                    exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
+                    transition={spring}
                     className="mt-3 min-h-[104px]"
                   >
-                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brand-ink">
-                      {active + 1} / {STEPS.length} · {step.k}
+                    <p className="text-[13px] font-medium text-brand-ink">
+                      <span className="tabular">
+                        {active + 1}/{STEPS.length}
+                      </span>{" "}
+                      · {step.k}
                     </p>
                     <p className="mt-1.5 text-[19px] font-semibold tracking-[-0.02em] text-ink">{step.title}</p>
                     <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">{step.body}</p>
@@ -153,21 +178,19 @@ export function HowItWorks() {
 
             {/* right: visual */}
             <div className="relative">
-              <div className="relative flex h-[min(50dvh,440px)] items-center justify-center overflow-hidden rounded-[32px] bg-gradient-to-b from-surface to-[#f0f5fa] p-6 hairline shadow-[var(--shadow-lift)] sm:p-10 lg:h-[520px]">
-                <div
-                  aria-hidden
-                  className="absolute -top-24 left-1/2 h-64 w-[120%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,186,242,0.12),transparent)]"
-                />
-                <p className="absolute left-6 top-5 hidden text-[13px] font-medium text-ink-3 lg:block">
-                  <span className="tabular text-ink">{String(active + 1).padStart(2, "0")}</span> — {step.title}
+              <div className="surface-card relative flex h-[min(50dvh,440px)] items-center justify-center overflow-hidden rounded-[28px] p-6 sm:p-10 lg:h-[520px]">
+                <p className="absolute left-7 top-6 hidden text-[13px] font-medium text-ink-3 lg:block">
+                  <span className="tabular text-ink">{String(active + 1).padStart(2, "0")}</span>
+                  <span className="mx-2 text-line-strong">/</span>
+                  {step.title}
                 </p>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
-                    key={step.k}
-                    initial={{ opacity: 0, y: 24, scale: 0.98 }}
+                    key={step.id}
+                    initial={{ opacity: 0, y: 14, scale: 0.99 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -16, scale: 0.98, transition: { duration: 0.22 } }}
-                    transition={{ duration: 0.6, ease: easeOutExpo }}
+                    exit={{ opacity: 0, y: -10, scale: 0.99, transition: { duration: 0.18 } }}
+                    transition={spring}
                     className="relative flex w-full origin-center justify-center max-sm:scale-[0.84]"
                   >
                     <step.Viz />

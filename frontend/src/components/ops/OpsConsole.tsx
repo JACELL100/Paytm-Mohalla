@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Cpu, LogOut, Moon, Sprout, Sun } from "lucide-react";
 import { RoleGate } from "@/components/RoleGate";
+import { LangToggle } from "@/components/ui/LangToggle";
 import { Logo } from "@/components/ui/Logo";
+import { useLang } from "@/lib/i18n";
+import { stripEmoji } from "@/lib/icons";
 import { Skeleton } from "@/components/ui/primitives";
 import { Toaster } from "@/components/ui/Toaster";
 import { api } from "@/lib/api";
@@ -26,6 +29,7 @@ import { GmvChart } from "./GmvChart";
 import { HexMap } from "./HexMap";
 import { KpiTiles } from "./KpiTiles";
 import { PoolsTable } from "./PoolsTable";
+import { OpsDeliveryProofs } from "@/components/delivery/OpsDeliveryProofs";
 import { TxFeed } from "./TxFeed";
 import { LiveCalls, type CallFocus } from "./LiveCalls";
 import { PhoneLinePill } from "./PhoneLinePill";
@@ -64,13 +68,15 @@ function ChainPill({ health }: { health: Health | undefined }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage flag is client-only
     setMocks(mocksEnabled());
   }, []);
-  if (!health) return <Skeleton className="h-7 w-28 rounded-full" />;
-  const label = health.chain_mode === "sepolia" ? "Sepolia" : health.chain_mode === "local" ? "Local chain" : "Chain off";
+  const { tx } = useLang();
+  if (!health) return <Skeleton className="h-8 w-28 rounded-full" />;
+  const label =
+    health.chain_mode === "sepolia" ? "Sepolia" : health.chain_mode === "local" ? tx("Local chain", "लोकल chain") : tx("Chain off", "Chain बंद");
   return (
-    <span className="inline-flex h-7 items-center gap-2 rounded-full bg-surface-2 px-3 text-[12px] font-medium text-ink-2 hairline">
+    <span className="inline-flex h-8 shrink-0 items-center gap-2 rounded-full bg-surface-2 px-3 text-[12.5px] font-medium text-ink-2 hairline">
       <span className={cn("size-1.5 rounded-full", health.chain_mode === "off" ? "bg-ink-3" : "bg-ok")} />
       {label}
-      {mocks && <span className="rounded-full bg-warn-soft px-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-warn">Mock</span>}
+      {mocks && <span className="rounded-full bg-warn-soft px-1.5 py-px text-[11px] font-medium text-warn">Mock</span>}
     </span>
   );
 }
@@ -79,30 +85,36 @@ function Header({ dark, toggle }: { dark: boolean; toggle: () => void }) {
   const router = useRouter();
   const now = useDemoNow();
   const health = useQuery<Health>("health", api.health, { staleMs: 60000 });
+  const { tx } = useLang();
+  const isLive = health.data && !health.data.demo_mode;
   return (
-    <header className="glass sticky top-0 z-[60] border-b border-line">
+    <header className="glass-bar sticky top-0 z-[60]">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-6">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Logo size={28} />
-          <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[11.5px] font-semibold tracking-wide text-brand-ink">OPS</span>
+          <span className="h-5 w-px bg-line-strong" aria-hidden />
+          <span className="text-[14px] font-medium tracking-[-0.01em] text-ink-2">{tx("Ops", "ऑप्स")}</span>
           <SimulationBadge />
-          <span className="hidden text-[13px] text-ink-3 md:inline">{health.data && !health.data.demo_mode ? "Live · real shops only" : "Built for Paytm merchants · Marol cluster"}</span>
+          <span className="hidden truncate text-[13px] text-ink-3 xl:inline">
+            {isLive ? tx("Live · real shops only", "Live · सिर्फ़ असली दुकानें") : tx("Built for Paytm merchants · Marol cluster", "Paytm merchants के लिए · Marol cluster")}
+          </span>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-2.5 rounded-full bg-surface-2 py-1.5 pl-3 pr-3.5 hairline sm:flex" aria-live="off">
-            <span className="relative flex size-2">
-              <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-60" />
-              <span className="relative size-2 rounded-full bg-ok" />
+        <div className="flex items-center gap-2">
+          <div className="hidden h-8 items-center gap-2 rounded-full bg-surface-2 pl-3 pr-3.5 hairline lg:flex" aria-live="off">
+            <span className="relative flex size-1.5">
+              <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-50 [animation-duration:2s]" />
+              <span className="relative size-1.5 rounded-full bg-ok" />
             </span>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">{health.data && !health.data.demo_mode ? "India time" : "Demo time"}</span>
+            <span className="text-[12px] font-medium text-ink-3">{isLive ? tx("India time", "भारत समय") : tx("Demo time", "डेमो समय")}</span>
             <span className="text-[13px] font-medium text-ink tabular">{now ? fmtDemoTime(new Date(now).toISOString()) : "—"}</span>
           </div>
           <PhoneLinePill />
           <ChainPill health={health.data} />
+          <LangToggle />
           <button
             onClick={toggle}
             aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-            className="grid size-9 place-items-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+            className="press grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
           >
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>
@@ -112,7 +124,7 @@ function Header({ dark, toggle }: { dark: boolean; toggle: () => void }) {
               router.push("/login");
             }}
             aria-label="Sign out"
-            className="grid size-9 place-items-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+            className="press grid size-9 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
           >
             <LogOut className="size-4" />
           </button>
@@ -133,48 +145,59 @@ function Console({ dark }: { dark: boolean }) {
   const [place, setPlace] = useState<PlaceCallPrefill | null>(null);
   const [issuePool, setIssuePool] = useState<Pool | null>(null);
   const toCalls = () => document.getElementById("live-calls")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const { tx } = useLang();
 
   return (
     <main className="pb-32">
-      <section className="mx-auto max-w-[1600px] px-6 pt-8">
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
+      <section className="mx-auto max-w-[1600px] px-6 pt-10">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink">Neighbourhood command centre</h1>
-              <p className="mt-1 text-[14px] text-ink-2">
-                {live ? "Real sign-ups, real pools, real escrow — nothing on this screen is simulated." : "Pooled demand, escrowed money and credit — live across Marol, Andheri East."}
+              <p className="eyebrow">{tx("Paytm operations", "Paytm ऑपरेशंस")}</p>
+              <h1 className="mt-1 text-[32px] font-semibold leading-[1.1] tracking-[-0.035em] text-ink">
+                {tx("Neighbourhood command centre", "मोहल्ला कमांड सेंटर")}
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-[14.5px] text-ink-2">
+                {live
+                  ? tx("Real sign-ups, real pools, real escrow. Nothing on this screen is simulated.", "असली sign-ups, असली pools, असली escrow। इस स्क्रीन पर कुछ भी simulated नहीं है।")
+                  : tx("Pooled demand, escrowed money and credit, live across Marol, Andheri East.", "Pooled demand, escrow में पैसा और credit, Marol, Andheri East में live।")}
               </p>
             </div>
             {live && <RunEngineButton />}
           </div>
         </motion.div>
         {live && kpis.data && kpis.data.merchants === 0 && kpis.data.active_pools === 0 && (
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-5 flex items-start gap-3 rounded-3xl border border-dashed border-line-strong bg-surface/60 p-5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
-              <Sprout className="size-5" />
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 flex items-start gap-4 rounded-[22px] border border-dashed border-line-strong bg-surface/60 p-5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
+              <Sprout className="size-[18px]" />
             </span>
             <div>
-              <p className="text-[15px] font-semibold text-ink">Waiting for the first real shops</p>
-              <p className="mt-0.5 max-w-2xl text-[13.5px] text-ink-2">
-                Live mode shows only real sign-ups. Shops and distributors appear here as they onboard; pools appear when a distributor starts one or the pool engine finds a match.
+              <p className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{tx("Waiting for the first real shops", "पहली असली दुकानों का इंतज़ार")}</p>
+              <p className="mt-0.5 max-w-2xl text-[13.5px] leading-relaxed text-ink-2">
+                {tx(
+                  "Live mode shows only real sign-ups. Shops and distributors appear here as they onboard; pools appear when a distributor starts one or the pool engine finds a match.",
+                  "Live mode में सिर्फ़ असली sign-ups दिखते हैं। दुकानें और distributors जुड़ते ही यहाँ दिखेंगे; pool तब बनेगा जब distributor शुरू करे या pool engine को match मिले।",
+                )}
               </p>
             </div>
           </motion.div>
         )}
-        <div className="mt-6">
+        <div className="mt-8">
           <KpiTiles kpis={kpis.data} />
         </div>
       </section>
 
-      <section className="mx-auto mt-6 max-w-[1600px] px-6">
+      <section className="mx-auto mt-8 max-w-[1600px] px-6">
         <LiveCalls focus={focus} setFocus={setFocus} onPlace={() => setPlace({})} />
       </section>
 
-      <section className="mt-6 h-[58vh] min-h-[420px] border-y border-line" aria-label="Map">
-        <HexMap hexes={hexes.data} pools={pools.data} dark={dark} />
+      <section className="mx-auto mt-8 max-w-[1600px] px-6" aria-label="Map">
+        <div className="h-[58vh] min-h-[420px] overflow-hidden rounded-[22px] shadow-[inset_0_0_0_1px_var(--line),var(--shadow-card)]">
+          <HexMap hexes={hexes.data} pools={pools.data} dark={dark} />
+        </div>
       </section>
 
-      <section className="mx-auto mt-6 grid max-w-[1600px] gap-4 px-6 lg:grid-cols-3">
+      <section className="mx-auto mt-8 grid max-w-[1600px] gap-4 px-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <GmvChart kpis={kpis.data} />
         </div>
@@ -185,13 +208,17 @@ function Console({ dark }: { dark: boolean }) {
         <PoolsTable
           pools={pools.data}
           now={now}
-          onCall={(p) => setPlace({ purpose: "pool_closing", context: { pool_id: p.id, sku: p.sku.name }, label: `${p.sku.emoji} ${p.sku.name} pool closes soon — call a shop to invite them.` })}
+          onCall={(p) => setPlace({ purpose: "pool_closing", context: { pool_id: p.id, sku: p.sku.name }, label: tx(`${p.sku.name} pool closes soon. Call a shop to invite them.`, `${p.sku.name} pool जल्द बंद होगा। किसी दुकान को बुलाने के लिए call करें।`) })}
           onIssue={setIssuePool}
         />
       </section>
 
-      <footer className="mx-auto mt-8 max-w-[1600px] px-6 text-[12px] text-ink-3">
-        Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">OpenStreetMap contributors</a> · Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">Open-Meteo.com</a> · Map tiles © OpenStreetMap
+      <section className="mx-auto mt-4 max-w-[1600px] px-6">
+        <OpsDeliveryProofs />
+      </section>
+
+      <footer className="mx-auto mt-10 max-w-[1600px] border-t border-line px-6 pt-5 text-[12px] text-ink-3">
+        {tx("Data", "डेटा")}: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">OpenStreetMap contributors</a> · Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink-2 hover:underline">Open-Meteo.com</a> · Map tiles © OpenStreetMap
       </footer>
 
       {live === false && <DemoDirector pools={pools.data} onCallsStarted={toCalls} />}
@@ -210,6 +237,7 @@ function Console({ dark }: { dark: boolean }) {
 
 function RunEngineButton() {
   const [busy, setBusy] = useState(false);
+  const { tx } = useLang();
   return (
     <Button
       variant="outline"
@@ -219,34 +247,37 @@ function RunEngineButton() {
         try {
           const r = await liveApi.runPoolEngine();
           const n = r.created.length;
-          toast(n ? `Pool engine opened ${n} ${n === 1 ? "pool" : "pools"}` : "No new pools right now", {
-            body: n ? r.created.map((p) => `${p.sku.emoji} ${p.sku.name}`).join(" · ") : "Needs enough real shops inside a distributor's coverage with an active scheme.",
+          toast(n ? tx(`Pool engine opened ${n} ${n === 1 ? "pool" : "pools"}`, `Pool engine ने ${n} pool खोले`) : tx("No new pools right now", "अभी कोई नया pool नहीं"), {
+            body: n
+              ? r.created.map((p) => stripEmoji(p.sku.name)).join(" · ")
+              : tx("Needs enough real shops inside a distributor's coverage with an active scheme.", "Distributor के इलाके में active scheme के साथ काफ़ी असली दुकानें चाहिए।"),
             tone: n ? "join" : "info",
           });
           void invalidate("ops:");
         } catch (e) {
-          toast("Pool engine failed", { body: errorMessage(e), tone: "error" });
+          toast(tx("Pool engine failed", "Pool engine नहीं चला"), { body: errorMessage(e), tone: "error" });
         } finally {
           setBusy(false);
         }
       }}
     >
-      {!busy && <Cpu className="size-4" />} Run pool engine
+      {!busy && <Cpu className="size-4" />} {tx("Run pool engine", "Pool engine चलाएँ")}
     </Button>
   );
 }
 
 function ConsoleSkeleton() {
   return (
-    <div className="mx-auto max-w-[1600px] px-6 pt-8">
-      <Skeleton className="h-8 w-80" />
-      <Skeleton className="mt-2 h-4 w-96" />
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <div className="mx-auto max-w-[1600px] px-6 pt-10">
+      <Skeleton className="h-4 w-32 rounded-full" />
+      <Skeleton className="mt-2 h-9 w-96" />
+      <Skeleton className="mt-2 h-4 w-[28rem] max-w-full" />
+      <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-[124px] rounded-3xl" />
+          <Skeleton key={i} className="h-[132px] rounded-[22px]" />
         ))}
       </div>
-      <Skeleton className="mt-6 h-[58vh] rounded-3xl" />
+      <Skeleton className="mt-8 h-[58vh] rounded-[22px]" />
     </div>
   );
 }

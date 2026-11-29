@@ -438,3 +438,134 @@ Without credentials, test the webhook with the shared secret:
 New env vars (all optional): `SALES_UPLOAD_MAX_MB`, `SALES_MIN_DAYS_FOR_OWN_FORECAST`, `WEATHER_LIVE`,
 `WEATHER_CACHE_SECONDS`, `INVOICE_MAX_MB`, `VISION_TIMEOUT_SECONDS`, `TOPUP_DAILY_CAP_PAISE`, `PAYTM_MID`,
 `PAYTM_MERCHANT_KEY`, `PAYTM_WEBSITE`, `PAYTM_HOST`, `PAYTM_CALLBACK_URL`, `PAYTM_WEBHOOK_SECRET`.
+
+---
+
+## Delivery QR (on-chain)
+
+Tamper-proof delivery receipts anchored on Sepolia in the **DeliveryLedger** contract (EIP-712 domain
+`MohallaDelivery` v1). It replaces the old HMAC QR: `GET /d/deliveries/{pool}/{merchant}/qr` and
+`POST /m/deliveries/confirm` still work but now use this flow (see "Legacy endpoints" below).
+
+**Flow**
+1. The distributor raises a QR for one shop in a **funded** pool → a *voucher*: `voucher_hash = keccak256(abi.encode(
+   voucherId, poolId, merchant, distributor, cases, amountPaise, expiresAt, salt))`. The distributor's wallet signs an
+   EIP-712 `IssueVoucher`; the operator relays it to `DeliveryLedger.issueVoucher` (event `VoucherIssued`).
+   Expiry: 24 h (`DELIVERY_QR_TTL_HOURS`).
+2. **The QR encodes `qr_url` = `https://paytm-mohalla.vercel.app/v/<voucher_hash>`** (a phone camera opens the public
+   verification page). The in-app scanner accepts that URL **or** the bare hash (`0x` + 64 hex, case-insensitive,
+   `0x` optional). Anything else is rejected (`not_mohalla_qr`).
+3. The shop owner sees pending vouchers (`GET /m/vouchers`), scans (`POST /m/vouchers/scan` = verify only), then decides
+   (`POST /m/vouchers/decide`): `received | partial | not_received` (+ `cases_received` for partial, optional `note`).
+   The shop's wallet signs EIP-712 `DeliveryDecision`; the operator relays `recordDecision` → event `DeliveryDecided`,
+   which carries the shop's **on-chain identity** (Mohalla merchant id + shop name from the identity registry, registered
+   automatically before the shop's first voucher). No phone numbers or personal names go on-chain.
+4. `received` → also releases the escrow (`MohallaPools.confirmDelivery`, distributor gets amount minus fee) + EAS
+   attestation + trust update (same as before). `partial` / `not_received` → **no release**; an `issues` row is created
+   for ops (kind `short_stock` / `cannot_deliver`, `context.source = "delivery_qr"`, **no calls queued**), and the shop's
+   money stays refundable after the pool's delivery deadline (contract rule). The distributor may raise a new QR for
+   the same shop afterwards (e.g. a redelivery).
+5. Anyone can verify a voucher: `GET /verify/{voucher_hash}` (no auth) — build the `/v/[hash]` page on it.
+
+In `chain_mode: off` everything works the same with simulated TxRefs (`explorer_url: null`, explorer links null).
+
+```ts
+// TxRef.kind gains: 'register_id' | 'issue_voucher' | 'record_decision' | 'cancel_voucher'
+type VoucherStatus = 'issued' | 'received' | 'partial' | 'not_received' | 'cancelled' | 'expired'
+type Decision = 'received' | 'partial' | 'not_received'
+
+interface ChainIdentity {          // on-chain identity registry entry (wallet -> merchant id + shop name)
+  merchant_id: string;             // Mohalla merchant UUID
+  merchant_id_hex: string;         // bytes32 on-chain (uuid bytes, right-padded with zeros)
+  shop_name: string; wallet: string;
+  registered: boolean;             // registration tx sent/confirmed/simulated
+  tx: TxRef | null; explorer_url: string | null }
+
+interface Voucher {
+  id: string; voucher_hash: string; qr_url: string;
+  status: VoucherStatus;           // 'expired' = issued but past expires_at (computed)
+  pool: { id: string; status: Pool['status']; chain_pool_id: string; delivery_deadline: string;
+          sku: { id: string; name: string; name_hi: string; emoji: string; case_size: number } };
+  merchant: { id: string; shop_name: string; area_name: string };      // never phone / owner name
+  distributor: { id: string; name: string; wallet: string };           // wallet = the signer of IssueVoucher
+  identity: ChainIdentity;
+  cases: number; amount_paise: number;
+  decision: Decision | null; cases_received: number | null;
+  note: string | null;             // only to the shop, its distributor and ops (public verify: note_hash only)
+  note_hash: string | null;        // keccak256(utf8(note)) as sent on-chain (0x00.. when no note)
+  issued_at: string; expires_at: string; decided_at: string | null;
+  issue_tx: TxRef | null; decision_tx: TxRef | null; release_tx: TxRef | null; cancel_tx: TxRef | null;
+  issue_id: string | null;         // ops issue created by partial / not_received
+  explorer_urls: { issue_tx: string|null; decision_tx: string|null; release_tx: string|null;
+                   delivery_ledger: string|null; pools: string|null };
+  contracts: { network: 'off'|'local'|'sepolia'; chain_id: number|null;
+               delivery_ledger: string|null; pools: string|null } }
+
+interface ScanResult {
+  voucher: Voucher;
+  checks: { on_chain: 'confirmed'|'pending'|'simulated';   // 'pending' = issue tx still being mined; deciding is OK
+            bound_to_you: true; not_expired: true; unused: true; pool_funded: true;
+            expires_in_seconds: number };
+  can_decide: true }
+
+interface DecideResult {
+  voucher: Voucher; pool: Pool;
+  decision_tx: TxRef; release_tx: TxRef | null;            // release only for 'received'
+  payout_paise: number | null; fee_paise: number | null;   // null unless 'received'
+  attestation_url: string | null; trust: { score: number; delta: number } | null;
+  issue: { id: string; kind: string } | null }             // set for partial / not_received
+
+interface VerifyResult {           // public, masked: no phone, no owner name, no note text
+  valid: boolean;                  // true = known voucher whose issue tx hasn't failed
+  voucher_hash: string; status: VoucherStatus; decision: Decision | null;
+  cases: number; cases_received: number | null; amount_paise: number;
+  sku: { name: string; name_hi: string; emoji: string; case_size: number };
+  pool: { id: string; chain_pool_id: string; status: Pool['status'] };
+  shop: { merchant_id: string; merchant_id_hex: string; shop_name: string; area_name: string; wallet: string;
+          identity_registered: boolean };
+  distributor: { name: string; wallet: string };
+  issued_at: string; expires_at: string; decided_at: string | null; note_hash: string | null;
+  issue_tx: TxRef | null; decision_tx: TxRef | null; release_tx: TxRef | null;
+  explorer_urls: Voucher['explorer_urls']; contracts: Voucher['contracts'];
+  on_chain: { status: 'none'|'issued'|'decided'|'cancelled'; decision: Decision | null;
+              cases_received: number | null; merchant: string; distributor: string } | null
+              // live contract read in chain modes; null in chain_mode off or if the RPC read failed
+}
+```
+
+| Method | Path | Who | Body | Response |
+|---|---|---|---|---|
+| POST | `/d/vouchers` | distributor (own pools), ops | `{pool_id, merchant_id}` | `Voucher` — returns the shop's **active** voucher (issued, not expired) if there is one, else raises a new one |
+| GET | `/d/vouchers?pool_id=&status=` | distributor (own), ops | | `Voucher[]` newest first (max 100); `status` = one `VoucherStatus` |
+| POST | `/d/vouchers/{voucher_hash}/cancel` | distributor (own), ops | | `Voucher` (`cancelled`; on-chain `cancelVoucher` signed by the distributor). 409 unless `issued` |
+| GET | `/m/vouchers?status=pending` or `status=all` | merchant | | `Voucher[]` for this shop, newest first. `pending` (default) = issued, not expired, delivery still pending |
+| POST | `/m/vouchers/scan` | merchant | `{qr}` (URL or hash) | `ScanResult` — verify only, changes nothing |
+| POST | `/m/vouchers/decide` | merchant | `{qr, decision, cases_received?, note?}` (`cases_received`: required for `partial`, 1..cases-1; ignored otherwise; `note` ≤ 280 chars) | `DecideResult` |
+| GET | `/m/identity` | merchant | | `ChainIdentity` (queues the on-chain registration if the shop isn't registered yet) |
+| GET | `/verify/{voucher_hash}` | **public, no auth** | | `VerifyResult` (404 `unknown_voucher` if never issued) |
+
+**Errors** (scan, decide, issue, cancel, verify): `{"detail": "<human message>", "code": "<code>"}`
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `not_mohalla_qr` | payload is not a `/v/<hash>` URL or a 32-byte hex hash |
+| 404 | `unknown_voucher` | no such voucher (forged / tampered QR) |
+| 403 | `wrong_shop` | voucher belongs to another shop (copied QR) |
+| 410 | `expired` | past `expires_at`: ask for a fresh QR |
+| 409 | `already_used` | a decision was already recorded |
+| 409 | `cancelled` | the distributor cancelled it |
+| 409 | `delivery_closed` | this shop's delivery is already delivered / refunded |
+| 409 | `pool_not_funded` | pool isn't funded (issue + scan) |
+| 409 | `chain_failed` | the issue tx failed on-chain: ask for a fresh QR |
+| 422 | `bad_decision` | partial without valid `cases_received`, unknown decision |
+| 404 | `not_found` | pool / shop not found, or the shop isn't a member (issue) |
+| 403 | `not_your_pool` | distributor raising/cancelling for another distributor's pool |
+
+**Legacy endpoints (kept, now on-chain):**
+`GET /d/deliveries/{pool_id}/{merchant_id}/qr` → `{qr_payload, expires_at, voucher_hash, qr_url, voucher: Voucher}`
+(`qr_payload` = `qr_url`). `POST /m/deliveries/confirm {qr_payload}` = decide `received`; returns the old shape
+`{pool, tx (= release_tx), payout_paise, fee_paise, attestation_url, trust}` + `voucher`, `decision_tx`
+(forged → 400, reused → 409, other errors as above, `detail` only).
+
+Env (backend, all optional): `DELIVERY_LEDGER_ADDRESS` (else `deliveryLedger` from `deployment.sepolia.json`),
+`PUBLIC_APP_URL` (default `https://paytm-mohalla.vercel.app`, base of `qr_url`), `DELIVERY_QR_TTL_HOURS` (24).

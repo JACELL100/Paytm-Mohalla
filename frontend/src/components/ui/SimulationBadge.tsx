@@ -25,7 +25,7 @@ export function SimulationBadge({ className, compact }: { className?: string; co
     <span
       title="Sandbox: seeded shops and simulated activity. Live mode shows only real sign-ups."
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-warn-soft px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-warn",
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-warn-soft px-2.5 text-[11.5px] font-medium tracking-[-0.005em] text-warn",
         className,
       )}
     >

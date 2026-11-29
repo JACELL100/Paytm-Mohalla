@@ -3,10 +3,13 @@
 Usage (from the contracts/ folder):
     python deploy.py --network local      # anvil on http://127.0.0.1:8545 (uses anvil's first key)
     python deploy.py --network sepolia    # needs SEPOLIA_RPC_URL and DEPLOYER_PRIVATE_KEY in .env
+    python deploy.py --network sepolia --only DeliveryLedger
+                                          # deploy just the new contract(s); keeps MohallaPools/MockINR and merges
+                                          # the new address(es) into the existing deployment json
 
 What it does:
     1. Compiles src/*.sol with solc 0.8.31 (EVM: osaka) through py-solc-x.
-    2. Deploys MockINR (tINR) and MohallaPools.
+    2. Deploys MockINR (tINR), MohallaPools and DeliveryLedger (or only the --only ones).
     3. On Sepolia, registers the two EAS schemas (skipped if they already exist).
     4. Writes deployments/<network>.json and copies the ABIs to backend/app/chain/abi/.
 """
@@ -72,10 +75,13 @@ SCHEMA_REGISTRY_ABI = [
     },
 ]
 ZERO = "0x0000000000000000000000000000000000000000"
+CONTRACTS = ("MockINR", "MohallaPools", "DeliveryLedger")
+# deployment-json key for each contract
+DEP_KEYS = {"MockINR": "tinr", "MohallaPools": "pools", "DeliveryLedger": "deliveryLedger"}
 
 
 def compile_contracts() -> dict[str, dict]:
-    """Return {contract_name: {abi, bytecode}} for MockINR and MohallaPools."""
+    """Return {contract_name: {abi, bytecode}} for every deployable contract."""
     if SOLC_VERSION not in [str(v) for v in solcx.get_installed_solc_versions()]:
         print(f"Installing solc {SOLC_VERSION} ...")
         solcx.install_solc(SOLC_VERSION)
@@ -102,7 +108,7 @@ def compile_contracts() -> dict[str, dict]:
         base_path=str(HERE),
     )
     result = {}
-    for name in ("MockINR", "MohallaPools"):
+    for name in CONTRACTS:
         c = out["contracts"][f"src/{name}.sol"][name]
         result[name] = {"abi": c["abi"], "bytecode": "0x" + c["evm"]["bytecode"]["object"]}
     return result
@@ -129,13 +135,16 @@ def send(w3: Web3, acct, tx: dict, label: str):
     return rcpt
 
 
-def deploy(w3: Web3, acct, artifact: dict, args: list, label: str) -> str:
+def deploy(w3: Web3, acct, artifact: dict, args: list, label: str, gas: int = 0) -> str:
     c = w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
-    tx = c.constructor(*args).build_transaction(
-        {"from": acct.address, "nonce": w3.eth.get_transaction_count(acct.address, "pending")}
-    )
+    opts = {"from": acct.address, "nonce": w3.eth.get_transaction_count(acct.address, "pending")}
+    if gas:
+        opts["gas"] = gas
+    tx = c.constructor(*args).build_transaction(opts)
     tx.pop("maxFeePerGas", None)
     tx.pop("maxPriorityFeePerGas", None)
+    if not gas:
+        tx.pop("gas", None)  # send() estimates x1.2
     rcpt = send(w3, acct, tx, f"deploy {label}")
     return rcpt.contractAddress
 
@@ -163,7 +172,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--network", choices=["local", "sepolia"], default="local")
     ap.add_argument("--fee-bps", type=int, default=int(os.getenv("FEE_BPS", "100")))
+    ap.add_argument("--only", default="", help="comma separated contracts to deploy (e.g. DeliveryLedger); the "
+                                                "others are kept from deployments/<network>.json")
+    ap.add_argument("--gas", type=int, default=0, help="fixed gas limit per deploy tx (default: estimate x1.2)")
     args = ap.parse_args()
+    only = [c.strip() for c in args.only.split(",") if c.strip()]
+    bad = [c for c in only if c not in CONTRACTS]
+    if bad:
+        sys.exit(f"--only: unknown contract(s) {bad}; choose from {CONTRACTS}")
 
     load_dotenv(HERE / ".env")
     load_dotenv(ROOT / ".env")
@@ -191,10 +207,42 @@ def main():
     print(f"Compiling with solc {SOLC_VERSION} ...")
     arts = compile_contracts()
 
+    dep_dir = HERE / "deployments"
+    dep_dir.mkdir(exist_ok=True)
+    if only:
+        dep_file = dep_dir / f"{args.network}.json"
+        if not dep_file.exists():
+            sys.exit(f"--only needs an existing {dep_file} (run a full deploy first)")
+        out = json.loads(dep_file.read_text())
+        print(f"Deploying only {only} (keeping tINR {out.get('tinr')}, pools {out.get('pools')}) ...")
+        for name in only:
+            if name == "MockINR":
+                out["tinr"] = deploy(w3, acct, arts[name], [acct.address], name, args.gas)
+            elif name == "MohallaPools":
+                out["pools"] = deploy(w3, acct, arts[name], [out["tinr"], acct.address, acct.address, treasury,
+                                                             args.fee_bps], name, args.gas)
+            else:  # DeliveryLedger(admin, operator)
+                op = out.get("operator") or acct.address
+                out["deliveryLedger"] = deploy(w3, acct, arts[name], [acct.address, op], name, args.gas)
+        dep_file.write_text(json.dumps(out, indent=2))
+        API_ABI_DIR.mkdir(parents=True, exist_ok=True)
+        for name in only:
+            (API_ABI_DIR / f"{name}.json").write_text(json.dumps(arts[name]["abi"], indent=2))
+        shutil.copy(dep_file, API_ABI_DIR / f"deployment.{args.network}.json")
+        print("\nDone.")
+        for name in only:
+            addr = out[DEP_KEYS[name]]
+            print(f"  {name}: {addr}")
+            if args.network == "sepolia":
+                print(f"  https://sepolia.etherscan.io/address/{addr}")
+        print(f"Saved deployments/{args.network}.json and ABIs to backend/app/chain/abi/")
+        return
+
     print("Deploying ...")
-    tinr = deploy(w3, acct, arts["MockINR"], [acct.address], "MockINR")
+    tinr = deploy(w3, acct, arts["MockINR"], [acct.address], "MockINR", args.gas)
     pools = deploy(w3, acct, arts["MohallaPools"], [tinr, acct.address, acct.address, treasury, args.fee_bps],
-                   "MohallaPools")
+                   "MohallaPools", args.gas)
+    ledger = deploy(w3, acct, arts["DeliveryLedger"], [acct.address, acct.address], "DeliveryLedger", args.gas)
 
     schema_uids = {}
     if args.network == "sepolia":
@@ -210,12 +258,11 @@ def main():
         "feeBps": args.fee_bps,
         "tinr": tinr,
         "pools": pools,
+        "deliveryLedger": ledger,
         "eas": EAS_SEPOLIA if args.network == "sepolia" else None,
         "easSchemaRegistry": SCHEMA_REGISTRY_SEPOLIA if args.network == "sepolia" else None,
         "easSchemas": schema_uids,
     }
-    dep_dir = HERE / "deployments"
-    dep_dir.mkdir(exist_ok=True)
     (dep_dir / f"{args.network}.json").write_text(json.dumps(out, indent=2))
 
     API_ABI_DIR.mkdir(parents=True, exist_ok=True)
@@ -226,6 +273,7 @@ def main():
     print("\nDone.")
     print(f"  TINR_ADDRESS={tinr}")
     print(f"  POOLS_ADDRESS={pools}")
+    print(f"  DELIVERY_LEDGER_ADDRESS={ledger}")
     for k, v in schema_uids.items():
         print(f"  EAS_SCHEMA_{k.upper()}_UID={v}")
     if args.network == "sepolia":

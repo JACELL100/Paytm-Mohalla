@@ -9,6 +9,7 @@ import { useLang } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { cn, relTime } from "@/lib/format";
 import { useDemoNow } from "@/lib/clock";
+import { stripEmoji } from "@/lib/icons";
 import type { Nudge } from "@/lib/types";
 
 const autoplayed = new Set<string>();
@@ -47,7 +48,7 @@ function Grille({ playing }: { playing: boolean }) {
         <span
           className={cn(
             "absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-500",
-            playing ? "bg-[#22C6FF] shadow-[0_0_16px_4px_rgba(34,198,255,0.7)]" : "bg-[#22C6FF]/40",
+            playing ? "bg-[#22C6FF] shadow-[0_0_10px_2px_rgba(34,198,255,0.45)]" : "bg-[#22C6FF]/40",
           )}
         />
       </motion.div>
@@ -101,7 +102,7 @@ export function SoundboxCard({ nudges }: { nudges: Nudge[] }) {
   const playing = playingRaw && playLang === lang;
   const progress = playLang === lang ? progressRaw : 0;
   const handle = useRef<SpeakHandle | null>(null);
-  const text = nudge ? (lang === "hi" ? nudge.text_hi : nudge.text_en) : "";
+  const text = nudge ? stripEmoji(lang === "hi" ? nudge.text_hi : nudge.text_en) : "";
 
   const stop = useCallback(() => {
     handle.current?.stop();
@@ -155,20 +156,19 @@ export function SoundboxCard({ nudges }: { nudges: Nudge[] }) {
   return (
     <section
       aria-label={t("soundbox")}
-      className="relative overflow-hidden rounded-[30px] bg-[linear-gradient(160deg,#0d1a33_0%,#071022_55%,#04070f_100%)] p-5 text-white shadow-[0_24px_50px_-20px_rgba(0,20,60,0.7),inset_0_1px_0_rgba(255,255,255,0.08)]"
+      className="relative overflow-hidden rounded-[22px] bg-[linear-gradient(170deg,#0f1b33_0%,#081226_60%,#060b17_100%)] p-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07),var(--shadow-lift)]"
     >
-      <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-[radial-gradient(circle,rgba(34,198,255,0.25),transparent_65%)]" />
       <div className="relative flex items-center gap-4">
         <Grille playing={playing && !reduce} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className={cn("size-1.5 rounded-full", playing ? "bg-[#2fd176] shadow-[0_0_8px_#2fd176]" : "bg-white/30")} />
-            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/60">{t("soundbox")}</span>
+            <span className={cn("size-1.5 rounded-full transition-colors", playing ? "bg-[#2fd176]" : "bg-white/30")} />
+            <span className="text-[13px] font-semibold tracking-[-0.01em] text-white/80">{t("soundbox")}</span>
           </div>
           <p className="mt-1.5 text-[13px] text-white/50">
             {now ? relTime(nudge.created_at, now, lang) : ""}
             {!nudge.heard && (
-              <span className="ml-2 rounded-full bg-[#22C6FF]/20 px-2 py-0.5 text-[11px] font-semibold text-[#7fdcff]">{t("new_message")}</span>
+              <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/80">{t("new_message")}</span>
             )}
           </p>
           <div className="mt-3 flex items-center gap-2">
@@ -176,7 +176,7 @@ export function SoundboxCard({ nudges }: { nudges: Nudge[] }) {
               whileTap={{ scale: 0.94 }}
               onClick={playing ? stop : play}
               aria-label={playing ? t("stop") : t("play")}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-white pl-3.5 pr-4 text-[14px] font-semibold text-[#071022] shadow-[0_6px_16px_-6px_rgba(34,198,255,0.7)]"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-white pl-3.5 pr-4 text-[14px] font-semibold text-[#071022] transition hover:bg-white/90"
             >
               {playing ? <Pause className="size-4 fill-current" /> : progress >= 1 ? <RotateCcw className="size-4" /> : <Play className="size-4 fill-current" />}
               {playing ? t("stop") : progress >= 1 ? t("replay") : t("play")}
@@ -210,16 +210,16 @@ export function SoundboxCard({ nudges }: { nudges: Nudge[] }) {
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.3 }}
+          transition={{ type: "spring", stiffness: 380, damping: 34 }}
           className="relative mt-4"
         >
           <Karaoke text={text} progress={progress} active={playing || (progress > 0 && progress < 1)} />
           {nudge.pool_id && (
             <Link
               href={`/m/pools/${nudge.pool_id}`}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-white/15"
+              className="group mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-white/15"
             >
-              {t("view_pool")} <ArrowRight className="size-3.5" />
+              {t("view_pool")} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           )}
         </motion.div>

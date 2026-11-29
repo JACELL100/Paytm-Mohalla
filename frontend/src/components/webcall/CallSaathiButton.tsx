@@ -11,7 +11,7 @@ import { webCallSupported } from "@/lib/webcall/client";
 import { startWebCall, useWebCall } from "@/lib/webcall/store";
 
 const T = {
-  label: { hi: "ऐप में बात करें", en: "Call Saathi (web)" },
+  label: { hi: "ऐप में बात करें", en: "Talk in the app" },
   short: { hi: "ऐप कॉल", en: "Web call" },
   failed: { hi: "कॉल शुरू नहीं हो पाई", en: "Couldn't start the call" },
   unsupported: { hi: "यह ब्राउज़र ऐप कॉल नहीं कर सकता", en: "This browser can't make app calls" },
@@ -39,19 +39,24 @@ export function CallSaathiButton({ variant = "hero", className }: { variant?: "h
   if (variant === "pill")
     return (
       <motion.button
-        whileTap={{ scale: 0.95 }}
+        whileHover={{ y: -1 }}
+        whileTap={{ scale: 0.96 }}
+        transition={{ type: "spring", stiffness: 500, damping: 30 }}
         onClick={() => void go()}
         disabled={busy}
         aria-label={T.label[lang]}
-        className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-[14px] font-semibold text-brand-ink transition hover:brightness-95 disabled:opacity-60", className)}
+        className={cn(
+          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[13.5px] font-semibold text-ink transition-colors hover:bg-surface-3 disabled:opacity-60",
+          className,
+        )}
       >
-        <AudioLines className={cn("size-4", busy && "animate-pulse")} />
+        <AudioLines className={cn("size-4 text-brand-ink", busy && "animate-pulse")} strokeWidth={2} />
         <span className={hi ? "lang-hi" : undefined}>{T.short[lang]}</span>
       </motion.button>
     );
   return (
-    <Button size="xl" variant="secondary" className={cn("w-full bg-white/12 text-white ring-1 ring-white/20 hover:bg-white/18", className)} loading={busy} onClick={() => void go()}>
-      {!busy && <AudioLines className="size-5" />}
+    <Button size="xl" variant="secondary" className={cn("w-full rounded-full", className)} loading={busy} onClick={() => void go()}>
+      {!busy && <AudioLines className="size-5 text-brand-ink" strokeWidth={2} />}
       <span className={hi ? "lang-hi" : undefined}>{T.label[lang]}</span>
     </Button>
   );

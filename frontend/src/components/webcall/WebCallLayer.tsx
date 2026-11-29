@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AudioLines, Mic, MicOff, Phone, PhoneOff, ShieldCheck, Sparkles } from "lucide-react";
+import { AudioLines, Mic, MicOff, Phone, PhoneOff, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/Toaster";
 import { Waveform } from "@/components/merchant/Waveform";
@@ -44,6 +44,8 @@ export const wcT = {
   end: { hi: "काटें", en: "End" },
   close: { hi: "बंद करें", en: "Close" },
   you: { hi: "आप", en: "You" },
+  saathi_ai: { hi: "साथी · AI", en: "Saathi · AI" },
+  pickup_failed: { hi: "कॉल नहीं उठ पाई", en: "Couldn't pick up" },
   muted_note: { hi: "माइक बंद है — साथी आपको नहीं सुन रही", en: "Mic is off — Saathi can't hear you" },
   ai_note: { hi: "साथी एक AI है · कभी OTP या PIN नहीं माँगती", en: "Saathi is an AI · never asks for OTP or PIN" },
   err_mic: { hi: "माइक की अनुमति नहीं मिली। ब्राउज़र में माइक चालू करें।", en: "Microphone blocked. Allow the mic in your browser." },
@@ -107,19 +109,32 @@ function Backdrop({ children, tone = "brand" }: { children: React.ReactNode; ton
     <motion.div
       role="dialog"
       aria-modal="true"
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 24, transition: { duration: 0.22 } }}
-      transition={{ type: "spring", stiffness: 260, damping: 30 }}
+      initial={{ opacity: 0, y: 16, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 16, scale: 0.985, transition: { duration: 0.2 } }}
+      transition={{ type: "spring", stiffness: 320, damping: 34 }}
       className={cn(
-        "flex flex-col overflow-hidden bg-[linear-gradient(165deg,#0A3D85_0%,#002E6E_55%,#001B44_100%)] text-white",
+        "flex flex-col overflow-hidden bg-[linear-gradient(180deg,#0A3D85_0%,#002E6E_48%,#001A40_100%)] text-white",
         desktop
-          ? "relative h-[min(780px,calc(100dvh-48px))] w-[400px] max-w-full rounded-[36px] shadow-[0_50px_120px_-30px_rgba(0,20,60,0.7)] ring-1 ring-white/10"
+          ? "relative h-[min(760px,calc(100dvh-48px))] w-[392px] max-w-full rounded-[40px] shadow-[var(--shadow-float)] ring-1 ring-white/10"
           : "absolute inset-0 z-[80]",
       )}
     >
-      <div aria-hidden className={cn("absolute -right-24 -top-24 size-72 rounded-full blur-3xl transition-colors duration-700", tone === "ok" ? "bg-[#2fd176]/20" : "bg-[#22C6FF]/25")} />
-      <div aria-hidden className="absolute -bottom-28 -left-20 size-72 rounded-full bg-[#22C6FF]/10 blur-3xl" />
+      {/* a quiet top light that warms to green while Saathi speaks */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-64 transition-opacity duration-700",
+          "bg-[radial-gradient(120%_100%_at_50%_0%,rgba(255,255,255,0.10),transparent_70%)]",
+        )}
+      />
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(120%_100%_at_50%_0%,rgba(47,209,118,0.14),transparent_70%)] transition-opacity duration-700",
+          tone === "ok" ? "opacity-100" : "opacity-0",
+        )}
+      />
       <div className="relative flex min-h-0 flex-1 flex-col px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(3.25rem,env(safe-area-inset-top))]">{children}</div>
     </motion.div>
   );
@@ -130,7 +145,7 @@ function Backdrop({ children, tone = "brand" }: { children: React.ReactNode; ton
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.22 } }}
-      className="fixed inset-0 z-[80] grid place-items-center bg-[#020611]/55 p-6 backdrop-blur-md"
+      className="fixed inset-0 z-[80] grid place-items-center bg-[#020611]/50 p-6 backdrop-blur-xl"
     >
       {screen}
     </motion.div>
@@ -143,25 +158,20 @@ function SaathiOrb({ size = 132, speaking, ringing, level }: { size?: number; sp
     <span className="relative grid place-items-center" style={{ width: size * 1.9, height: size * 1.9 }}>
       {(ringing || speaking) && !reduce && (
         <>
-          <span className={cn("absolute rounded-full animate-pulse-ring", ringing ? "bg-[#22C6FF]/30" : "bg-[#2fd176]/25")} style={{ width: size, height: size }} />
-          <span className={cn("absolute rounded-full animate-pulse-ring [animation-delay:0.8s]", ringing ? "bg-[#22C6FF]/20" : "bg-[#2fd176]/15")} style={{ width: size, height: size }} />
+          <span className={cn("absolute rounded-full animate-pulse-ring", ringing ? "bg-white/15" : "bg-[#2fd176]/20")} style={{ width: size, height: size }} />
+          <span className={cn("absolute rounded-full animate-pulse-ring [animation-delay:1.2s]", ringing ? "bg-white/10" : "bg-[#2fd176]/12")} style={{ width: size, height: size }} />
         </>
       )}
       <motion.span
         className={cn(
-          "relative grid place-items-center rounded-full ring-1 ring-white/20 transition-[background] duration-700",
-          speaking ? "bg-[linear-gradient(135deg,#2fd176,#12a150)] shadow-[0_24px_60px_-16px_rgba(47,209,118,0.75)]" : "bg-[linear-gradient(135deg,#22C6FF,#0A6BD6)] shadow-[0_24px_60px_-16px_rgba(0,186,242,0.8)]",
+          "relative grid place-items-center rounded-full ring-1 ring-white/25 transition-[background,box-shadow] duration-700",
+          speaking ? "bg-[#12A150] shadow-[0_24px_60px_-20px_rgba(47,209,118,0.7)]" : "bg-[#00BAF2] shadow-[0_24px_60px_-20px_rgba(0,186,242,0.7)]",
         )}
         style={{ width: size, height: size }}
-        animate={reduce ? undefined : ringing ? { rotate: [0, -8, 7, -5, 4, 0, 0, 0] } : { scale: 1 + Math.min(0.12, (level ?? 0) * 0.9) }}
-        transition={ringing ? { duration: 1.4, repeat: Infinity, ease: "easeInOut" } : { type: "spring", stiffness: 300, damping: 20 }}
+        animate={reduce ? undefined : ringing ? { scale: [1, 1.035, 1] } : { scale: 1 + Math.min(0.1, (level ?? 0) * 0.8) }}
+        transition={ringing ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" } : { type: "spring", stiffness: 300, damping: 24 }}
       >
-        <span className="lang-hi text-[44px] font-semibold leading-none tracking-[-0.04em]" style={{ fontSize: size * 0.36 }}>
-          सा
-        </span>
-        <span className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full bg-white text-[#0A3D85] shadow-lg">
-          <Sparkles className="size-[18px]" />
-        </span>
+        <AudioLines className="text-white" style={{ width: size * 0.36, height: size * 0.36 }} strokeWidth={1.75} />
       </motion.span>
     </span>
   );
@@ -178,7 +188,7 @@ function IncomingScreen({ call, busy }: { call: Call; busy: boolean }) {
     try {
       await acceptIncoming(call);
     } catch (e) {
-      toast(hi ? "कॉल नहीं उठ पाई" : "Couldn't pick up", { tone: "error", body: errorMessage(e) });
+      toast(wcT.pickup_failed[lang], { tone: "error", body: errorMessage(e) });
       setIncoming(null);
     }
   };
@@ -186,15 +196,15 @@ function IncomingScreen({ call, busy }: { call: Call; busy: boolean }) {
   return (
     <Backdrop>
       <div className="text-center">
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-white/80">
           <span className="relative flex size-1.5">
             <span className="absolute inset-0 animate-ping rounded-full bg-[#2fd176] opacity-75" />
             <span className="relative size-1.5 rounded-full bg-[#2fd176]" />
           </span>
           <span className={hi ? "lang-hi" : undefined}>{wcT.app_call[lang]}</span>
         </p>
-        <h2 className={cn("mt-5 text-[30px] font-semibold leading-tight tracking-[-0.03em]", hi && "lang-hi")}>{wcT.incoming[lang]}</h2>
-        <p className={cn("mt-1.5 text-[15px] text-white/70", hi && "lang-hi")}>Mohalla Saathi · {purposeLine(call, lang)}</p>
+        <h2 className={cn("mt-5 text-[30px] font-semibold leading-tight tracking-[-0.035em] text-balance", hi && "lang-hi")}>{wcT.incoming[lang]}</h2>
+        <p className={cn("mt-1.5 text-[15px] text-white/65", hi && "lang-hi")}>Mohalla Saathi · {purposeLine(call, lang)}</p>
       </div>
       <div className="grid flex-1 place-items-center">
         <SaathiOrb ringing />
@@ -203,10 +213,10 @@ function IncomingScreen({ call, busy }: { call: Call; busy: boolean }) {
         <ShieldCheck className="size-3.5 text-[#2fd176]" /> {wcT.ai_note[lang]}
       </p>
       <div className="flex items-start justify-around">
-        <RoundAction label={wcT.decline[lang]} hi={hi} onClick={() => void declineIncoming(call)} disabled={busy} className="bg-[#E5484D] shadow-[0_16px_36px_-12px_rgba(229,72,77,0.9)]">
+        <RoundAction label={wcT.decline[lang]} hi={hi} onClick={() => void declineIncoming(call)} disabled={busy} className="bg-[#E5484D] shadow-[0_14px_30px_-14px_rgba(229,72,77,0.9)]">
           <PhoneOff className="size-7" />
         </RoundAction>
-        <RoundAction label={wcT.accept[lang]} hi={hi} onClick={() => void accept()} disabled={busy} bounce className="bg-[#12A150] shadow-[0_16px_36px_-12px_rgba(18,161,80,0.95)]">
+        <RoundAction label={wcT.accept[lang]} hi={hi} onClick={() => void accept()} disabled={busy} bounce className="bg-[#12A150] shadow-[0_14px_30px_-14px_rgba(18,161,80,0.95)]">
           <Phone className={cn("size-7", busy && "animate-pulse")} />
         </RoundAction>
       </div>
@@ -220,9 +230,10 @@ function RoundAction({ children, label, hi, onClick, disabled, className, bounce
     <div className="flex flex-col items-center gap-2.5">
       <motion.button
         type="button"
-        whileTap={{ scale: 0.9 }}
-        animate={bounce && !reduce ? { y: [0, -7, 0, 0] } : undefined}
-        transition={bounce ? { duration: 1.3, repeat: Infinity, ease: "easeInOut" } : undefined}
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.92 }}
+        animate={bounce && !reduce ? { scale: [1, 1.05, 1] } : undefined}
+        transition={bounce ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" } : { type: "spring", stiffness: 500, damping: 30 }}
         onClick={onClick}
         disabled={disabled}
         aria-label={label}
@@ -231,7 +242,7 @@ function RoundAction({ children, label, hi, onClick, disabled, className, bounce
       >
         {children}
       </motion.button>
-      <span className={cn("text-[13px] font-medium text-white/80", hi && "lang-hi")}>{label}</span>
+      <span className={cn("text-[13px] font-medium text-white/75", hi && "lang-hi")}>{label}</span>
     </div>
   );
 }
@@ -321,7 +332,7 @@ function InCallScreen({ seed }: { seed: ActiveCall }) {
   return (
     <Backdrop tone={act.speaking && !ended ? "ok" : "brand"}>
       <div className="flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-white/80 ring-1 ring-white/10">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-white/80">
           <AudioLines className="size-3.5" />
           <span className={hi ? "lang-hi" : undefined}>{wcT.app_call[lang]}</span>
         </span>
@@ -331,7 +342,7 @@ function InCallScreen({ seed }: { seed: ActiveCall }) {
       </div>
 
       <div className="mt-5 text-center">
-        <p className={cn("text-[13px] text-white/60", hi && "lang-hi")}>Mohalla Saathi · {purposeLine(c, lang)}</p>
+        <p className={cn("text-[13px] text-white/55", hi && "lang-hi")}>Mohalla Saathi · {purposeLine(c, lang)}</p>
         <AnimatePresence mode="wait" initial={false}>
           <motion.p
             key={status.en}
@@ -339,7 +350,7 @@ function InCallScreen({ seed }: { seed: ActiveCall }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2 }}
-            className={cn("mt-1 text-[22px] font-semibold tracking-[-0.02em]", hi && "lang-hi")}
+            className={cn("mt-1 text-[22px] font-semibold tracking-[-0.025em]", hi && "lang-hi")}
             aria-live="polite"
           >
             {status[lang]}
@@ -364,9 +375,10 @@ function InCallScreen({ seed }: { seed: ActiveCall }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: callerLatest ? 0.55 : 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="lang-hi line-clamp-4 rounded-[22px] bg-white/10 px-4 py-3 text-[16px] leading-snug ring-1 ring-white/10"
+              transition={{ type: "spring", stiffness: 380, damping: 34 }}
+              className={cn("line-clamp-4 rounded-[22px] bg-white/[0.08] px-4 py-3 text-[16px] leading-snug ring-1 ring-white/10", hi && "lang-hi")}
             >
-              <span className="mb-0.5 block text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#7fe0ff]">{hi ? "साथी · AI" : "Saathi · AI"}</span>
+              <span className="mb-0.5 block text-[12px] font-semibold text-[#7fe0ff]">{wcT.saathi_ai[lang]}</span>
               {lastAgent.text}
             </motion.p>
           )}
@@ -377,9 +389,10 @@ function InCallScreen({ seed }: { seed: ActiveCall }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="lang-hi ml-auto max-w-[85%] rounded-[22px] bg-[#2fd176]/18 px-4 py-2.5 text-right text-[15px] leading-snug ring-1 ring-[#2fd176]/25"
+              transition={{ type: "spring", stiffness: 380, damping: 34 }}
+              className={cn("ml-auto max-w-[85%] rounded-[22px] bg-[#2fd176]/15 px-4 py-2.5 text-right text-[15px] leading-snug ring-1 ring-[#2fd176]/20", hi && "lang-hi")}
             >
-              <span className="mb-0.5 block text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#8ff0b8]">{wcT.you[lang]}</span>
+              <span className="mb-0.5 block text-[12px] font-semibold text-[#8ff0b8]">{wcT.you[lang]}</span>
               {lastCaller.text}
             </motion.p>
           )}
@@ -390,16 +403,21 @@ function InCallScreen({ seed }: { seed: ActiveCall }) {
 
       {ended ? (
         <div className="flex justify-center">
-          <button type="button" onClick={closeCallScreen} className={cn("h-14 rounded-2xl bg-white px-10 text-[16px] font-semibold text-[#002E6E] shadow-lg transition active:scale-[0.98]", hi && "lang-hi")}>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            onClick={closeCallScreen}
+            className={cn("h-[52px] rounded-full bg-white px-10 text-[16px] font-semibold text-[#002E6E] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.5)] transition-colors hover:bg-white/90", hi && "lang-hi")}
+          >
             {wcT.close[lang]}
-          </button>
+          </motion.button>
         </div>
       ) : (
         <div className="flex items-start justify-around">
-          <RoundAction label={a.muted ? wcT.unmute[lang] : wcT.mute[lang]} hi={hi} pressed={a.muted} onClick={() => setMuted(!a.muted)} disabled={a.mock} className={a.muted ? "bg-white text-[#002E6E]" : "bg-white/12 ring-1 ring-white/20"}>
+          <RoundAction label={a.muted ? wcT.unmute[lang] : wcT.mute[lang]} hi={hi} pressed={a.muted} onClick={() => setMuted(!a.muted)} disabled={a.mock} className={a.muted ? "bg-white text-[#002E6E]" : "bg-white/12 ring-1 ring-white/15 backdrop-blur"}>
             {a.muted ? <MicOff className="size-7" /> : <Mic className="size-7" />}
           </RoundAction>
-          <RoundAction label={wcT.end[lang]} hi={hi} onClick={() => void hangUp()} disabled={a.phase === "ending"} className="bg-[#E5484D] shadow-[0_16px_36px_-12px_rgba(229,72,77,0.9)]">
+          <RoundAction label={wcT.end[lang]} hi={hi} onClick={() => void hangUp()} disabled={a.phase === "ending"} className="bg-[#E5484D] shadow-[0_14px_30px_-14px_rgba(229,72,77,0.9)]">
             <PhoneOff className="size-7" />
           </RoundAction>
         </div>

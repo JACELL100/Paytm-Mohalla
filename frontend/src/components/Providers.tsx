@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { applyMockFlagFromUrl } from "@/lib/config";
 import { invalidate } from "@/lib/query";
 import { syncClock } from "@/lib/clock";
+import { LangProvider } from "@/lib/i18n";
 
 const MOCK_KEY_PREFIX = "mohalla.mock.";
 
@@ -21,5 +22,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+  return <MotionConfig reducedMotion="user">
+      <LangProvider>{children}</LangProvider>
+    </MotionConfig>;
 }

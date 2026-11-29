@@ -31,11 +31,12 @@ export function Waveform({ analyser, active, className }: { analyser: AnalyserNo
       ctx.clearRect(0, 0, W, H);
       if (analyser && data) analyser.getByteFrequencyData(data);
       const gap = W / bins;
-      const bw = Math.max(2 * dpr, gap * 0.48);
+      const bw = Math.max(2 * dpr, gap * 0.42);
+      // One calm hue that fades towards the edges (no rainbow).
       const grad = ctx.createLinearGradient(0, 0, W, 0);
-      grad.addColorStop(0, "#0A6BD6");
-      grad.addColorStop(0.5, "#22C6FF");
-      grad.addColorStop(1, "#0A6BD6");
+      grad.addColorStop(0, "rgba(0, 186, 242, 0.35)");
+      grad.addColorStop(0.5, "rgba(0, 186, 242, 1)");
+      grad.addColorStop(1, "rgba(0, 186, 242, 0.35)");
       ctx.fillStyle = grad;
       for (let i = 0; i < bins; i++) {
         let v: number;

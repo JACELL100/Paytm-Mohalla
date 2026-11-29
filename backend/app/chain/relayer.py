@@ -40,6 +40,10 @@ GAS_SEPOLIA = {"create_pool": 550_000, "mint": 250_000, "permit": 400_000, "comm
 
 
 def gas_limit(kind: str) -> int:
+    from . import ledger
+
+    if kind in ledger.KINDS:  # DeliveryLedger kinds (Agent D)
+        return ledger.gas_limit(kind)
     table = GAS_SEPOLIA if settings.chain_mode == "sepolia" else GAS
     return int(table[kind] * settings.gas_limit_multiplier)
 
@@ -328,6 +332,10 @@ async def process_chain(session: AsyncSession) -> int:
             m = (tx.ref or {}).get("_merchant")
             if m:
                 c.sig_nonce.pop(m, None)
+            if (tx.ref or {}).get("_ledger_signer"):
+                from .ledger import forget_signer
+
+                forget_signer(c, tx.ref["_ledger_signer"])
         elif tx.kind == "attest" and tx.ref.get("merchant_id") and not tx.ref.get("_extra"):
             uid = _attested_uid(rcpt)
             if uid:
@@ -368,6 +376,10 @@ async def process_chain(session: AsyncSession) -> int:
                 res = await asyncio.to_thread(c.refund, tx.ref)
             elif tx.kind == "attest":
                 res = await asyncio.to_thread(c.attest, tx.ref)
+            elif tx.kind in ("register_id", "issue_voucher", "record_decision", "cancel_voucher"):
+                from .ledger import handle as ledger_handle
+
+                res = await asyncio.to_thread(ledger_handle, c, tx.kind, tx.ref)
             elif tx.kind == "mint" and tx.ref.get("topup_id"):  # (commit-side mints are `_extra` rows)
                 res = await asyncio.to_thread(c.mint, tx.ref)
             else:
@@ -392,6 +404,8 @@ async def process_chain(session: AsyncSession) -> int:
             in_flight += 1
         tx.status, tx.tx_hash, tx.updated_at = "sent", main, clock.now()
         tx.attempts += 1
+        if meta.get("ledger_signer"):
+            tx.ref = {**tx.ref, "_ledger_signer": meta["ledger_signer"]}
         if meta.get("merchant"):
             tx.ref = {**tx.ref, "_merchant": meta["merchant"]}
         if meta.get("chain_deadline") and pool is not None:

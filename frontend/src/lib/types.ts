@@ -81,7 +81,12 @@ export type TxKind =
   | "deliver"
   | "refund"
   | "mark_failed"
-  | "attest";
+  | "attest"
+  // delivery QR (on-chain)
+  | "register_id"
+  | "issue_voucher"
+  | "record_decision"
+  | "cancel_voucher";
 
 export type TxStatus = "pending" | "sent" | "confirmed" | "failed" | "simulated";
 

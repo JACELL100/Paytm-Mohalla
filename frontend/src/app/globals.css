@@ -15,8 +15,8 @@
   --ink: #0b1220;
   --ink-2: #4a5468;
   --ink-3: #8790a2;
-  --line: rgba(11, 18, 32, 0.08);
-  --line-strong: rgba(11, 18, 32, 0.14);
+  --line: rgba(11, 18, 32, 0.075);
+  --line-strong: rgba(11, 18, 32, 0.13);
   --brand: #00baf2;
   --brand-ink: #0077b6;
   --brand-soft: rgba(0, 186, 242, 0.1);
@@ -29,6 +29,7 @@
   --danger: #e5484d;
   --danger-soft: rgba(229, 72, 77, 0.1);
   --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.86);
   --shadow-color: 220 40% 12%;
   color-scheme: light;
 }
@@ -56,6 +57,7 @@
   --danger: #ff6369;
   --danger-soft: rgba(255, 99, 105, 0.12);
   --glass: rgba(14, 21, 33, 0.7);
+  --glass-strong: rgba(14, 21, 33, 0.86);
   --shadow-color: 220 60% 2%;
   color-scheme: dark;
 }
@@ -83,6 +85,7 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
 
   --font-sans: var(--font-geist-sans), var(--font-noto-deva), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -90,13 +93,18 @@
 
   --radius-xl: 1rem;
   --radius-2xl: 1.25rem;
-  --radius-3xl: 1.75rem;
+  --radius-3xl: 1.5rem;
+  --radius-card: 1.375rem;
 
-  --shadow-soft: 0 1px 2px hsl(var(--shadow-color) / 0.04), 0 4px 16px -4px hsl(var(--shadow-color) / 0.08);
-  --shadow-lift: 0 2px 4px hsl(var(--shadow-color) / 0.04), 0 18px 40px -12px hsl(var(--shadow-color) / 0.18);
-  --shadow-float: 0 30px 80px -20px hsl(var(--shadow-color) / 0.35), 0 10px 24px -12px hsl(var(--shadow-color) / 0.2);
+  /* Layered, low-contrast shadows: a crisp contact shadow plus a wide soft ambient one. */
+  --shadow-soft: 0 0.5px 1px hsl(var(--shadow-color) / 0.05), 0 2px 6px -2px hsl(var(--shadow-color) / 0.05), 0 8px 24px -8px hsl(var(--shadow-color) / 0.07);
+  --shadow-card: 0 0.5px 1px hsl(var(--shadow-color) / 0.05), 0 4px 12px -4px hsl(var(--shadow-color) / 0.06), 0 16px 40px -16px hsl(var(--shadow-color) / 0.1);
+  --shadow-lift: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 8px 20px -8px hsl(var(--shadow-color) / 0.1), 0 24px 48px -20px hsl(var(--shadow-color) / 0.18);
+  --shadow-float: 0 1px 2px hsl(var(--shadow-color) / 0.06), 0 12px 32px -12px hsl(var(--shadow-color) / 0.2), 0 40px 90px -30px hsl(var(--shadow-color) / 0.32);
+  --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.14);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
 
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
@@ -129,6 +137,13 @@
     color: var(--ink);
     font-family: var(--font-geist-sans), var(--font-noto-deva), ui-sans-serif, system-ui, sans-serif;
     font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   :focus-visible {
     outline: 2px solid var(--brand);
@@ -161,6 +176,63 @@
     backdrop-filter: saturate(180%) blur(20px);
     -webkit-backdrop-filter: saturate(180%) blur(20px);
   }
+  /* Sticky translucent header/nav bar with a hairline bottom edge. */
+  .glass-bar {
+    background: var(--glass);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  /* The one card style: white surface, hairline, layered soft shadow, 22px radius. */
+  .surface-card {
+    background: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: inset 0 0 0 1px var(--line), var(--shadow-card);
+  }
+  /* Quiet inset panel inside a card (stats, rows). */
+  .surface-inset {
+    background: var(--surface-2);
+    border-radius: 1rem;
+  }
+  /* Small section label: sentence case, muted, no shouting. */
+  .eyebrow {
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    color: var(--ink-3);
+  }
+  /* Large headline tracking (Geist at display sizes). */
+  .display {
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+  .title-tight {
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.15;
+  }
+  /* Gentle press feedback for non-motion clickable elements. */
+  .press {
+    transition: transform 160ms var(--ease-out-expo), background-color 200ms, box-shadow 200ms, color 200ms;
+  }
+  .press:active {
+    transform: scale(0.98);
+  }
+  /* Subtle lift on hover for interactive cards. */
+  .lift {
+    transition: transform 260ms var(--ease-out-expo), box-shadow 260ms var(--ease-out-expo);
+  }
+  @media (hover: hover) {
+    .lift:hover {
+      transform: translateY(-2px);
+      box-shadow: inset 0 0 0 1px var(--line), var(--shadow-lift);
+    }
+  }
+  .hairline-strong {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
   .no-scrollbar {
     scrollbar-width: none;
   }
@@ -178,7 +250,7 @@
     background-size: 40px 40px;
   }
   .text-gradient-brand {
-    background: linear-gradient(120deg, var(--brand) 0%, #3d7bff 55%, var(--navy) 100%);
+    background: linear-gradient(115deg, var(--brand-ink) 0%, var(--navy) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -193,6 +265,11 @@
 /* OSM raster tiles, toned down to sit quietly under the data */
 .mohalla-tiles {
   filter: saturate(0.25) contrast(0.95) brightness(1.03);
+}
+.dark .text-gradient-brand {
+  background: linear-gradient(115deg, var(--brand) 0%, var(--brand-ink) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 .dark .mohalla-tiles {
   filter: invert(1) hue-rotate(185deg) brightness(0.82) contrast(0.9) saturate(0.35);

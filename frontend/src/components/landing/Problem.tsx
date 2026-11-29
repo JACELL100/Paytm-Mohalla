@@ -3,64 +3,69 @@
 import { motion } from "motion/react";
 import { ShoppingBag, Layers, HandCoins } from "lucide-react";
 import { NumberTicker } from "@/components/ui/primitives";
-import { easeOutExpo } from "@/lib/motion";
-import { Eyebrow, Reveal } from "./Reveal";
-
-const CARDS = [
-  {
-    icon: ShoppingBag,
-    value: 46,
-    format: (n: number) => `~${Math.round(n)}%`,
-    title: "Quick commerce is squeezing kiranas",
-    body: "Of quick-commerce shoppers say they now buy less from their neighbourhood kirana.",
-    note: "Directional · industry survey",
-  },
-  {
-    icon: Layers,
-    value: 6,
-    format: (n: number) => `${Math.round(n)}%`,
-    title: "Small lots miss the slab",
-    body: "Distributor schemes reward volume. A shop buying 6 cases never reaches the 40-case slab a chain store gets every week.",
-    note: "Typical FMCG slab at 40 cases",
-  },
-  {
-    icon: HandCoins,
-    value: 30,
-    format: (n: number) => `${Math.round(n)}+ days`,
-    title: "Distributors fear non-payment",
-    body: "Chasing dues from dozens of small shops is costly, so distributors price in the risk and ration credit.",
-    note: "Directional · typical credit cycle",
-  },
-];
+import { useLang } from "@/lib/i18n";
+import { Eyebrow, Reveal, SectionHeading, cardIn } from "./Reveal";
 
 export function Problem() {
+  const { tx } = useLang();
+  const cards = [
+    {
+      icon: ShoppingBag,
+      value: 46,
+      format: (n: number) => `~${Math.round(n)}%`,
+      title: tx("Quick commerce is squeezing kiranas", "Quick commerce दुकानों को दबा रहा है"),
+      body: tx(
+        "Of quick-commerce shoppers say they now buy less from their neighbourhood kirana.",
+        "quick-commerce ग्राहक कहते हैं कि वे अब मोहल्ले की दुकान से कम खरीदते हैं।",
+      ),
+      note: tx("Directional · industry survey", "अनुमानित · उद्योग सर्वे"),
+    },
+    {
+      icon: Layers,
+      value: 6,
+      format: (n: number) => `${Math.round(n)}%`,
+      title: tx("Small lots miss the slab", "छोटे order पर slab नहीं मिलता"),
+      body: tx(
+        "Distributor schemes reward volume. A shop buying 6 cases never reaches the 40-case slab a chain store gets every week.",
+        "Distributor की स्कीम बड़े order पर मिलती है। 6 case खरीदने वाली दुकान 40 case का slab कभी नहीं छू पाती, जो चेन स्टोर को हर हफ़्ते मिलता है।",
+      ),
+      note: tx("Typical FMCG slab at 40 cases", "आम FMCG slab: 40 case"),
+    },
+    {
+      icon: HandCoins,
+      value: 30,
+      format: (n: number) => `${Math.round(n)}+ ${tx("days", "दिन")}`,
+      title: tx("Distributors fear non-payment", "Distributor को पैसा डूबने का डर"),
+      body: tx(
+        "Chasing dues from dozens of small shops is costly, so distributors price in the risk and ration credit.",
+        "दर्जनों छोटी दुकानों से उधारी वसूलना महँगा है, इसलिए distributor दाम बढ़ाते हैं और उधार कम देते हैं।",
+      ),
+      note: tx("Directional · typical credit cycle", "अनुमानित · आम उधार चक्र"),
+    },
+  ];
+
   return (
     <section id="problem" className="scroll-mt-24 py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <Reveal className="max-w-2xl">
-          <Eyebrow>The problem</Eyebrow>
-          <h2 className="mt-4 text-balance text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[48px]">
-            India’s ~1.3 crore kiranas buy alone. <span className="text-ink-3">So they pay more.</span>
-          </h2>
+          <Eyebrow>{tx("The problem", "समस्या")}</Eyebrow>
+          <SectionHeading>
+            {tx("India’s ~1.3 crore kiranas buy alone.", "भारत की ~1.3 करोड़ दुकानें अकेले खरीदती हैं।")}{" "}
+            <span className="text-ink-3">{tx("So they pay more.", "इसलिए ज़्यादा दाम देती हैं।")}</span>
+          </SectionHeading>
           <p className="mt-5 text-[17px] leading-relaxed text-ink-2">
-            Ramesh runs a general store in Marol. He orders by gut feel, in small lots, at full price — while the
-            supermarket down the road buys the same cola 6% cheaper.
+            {tx(
+              "Ramesh runs a general store in Marol. He orders by gut feel, in small lots, at full price — while the supermarket down the road buys the same cola 6% cheaper.",
+              "रमेश Marol में जनरल स्टोर चलाते हैं। वे अंदाज़े से, छोटे-छोटे order में, पूरे दाम पर माल मँगाते हैं — जबकि पास का सुपरमार्केट वही cola 6% सस्ता खरीदता है।",
+            )}
           </p>
         </Reveal>
 
         <div className="mt-14 grid gap-4 md:grid-cols-3">
-          {CARDS.map((c, i) => (
-            <motion.article
-              key={c.title}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-              transition={{ duration: 0.8, ease: easeOutExpo, delay: i * 0.08 }}
-              whileHover={{ y: -4 }}
-              className="group flex flex-col rounded-[28px] bg-surface p-7 hairline shadow-[var(--shadow-soft)] transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]"
-            >
-              <span className="grid size-10 place-items-center rounded-2xl bg-surface-2 text-navy">
-                <c.icon className="size-5" aria-hidden />
+          {cards.map((c, i) => (
+            <motion.article key={i} {...cardIn(i)} className="surface-card lift flex flex-col p-7">
+              <span className="grid size-10 place-items-center rounded-[14px] bg-surface-2 text-navy dark:text-brand-ink">
+                <c.icon className="size-5" strokeWidth={1.75} aria-hidden />
               </span>
               <p className="mt-8 text-[52px] font-semibold leading-none tracking-[-0.045em] text-ink">
                 <NumberTicker value={c.value} from={0} format={c.format} duration={1.4} />

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Check, TrendingUp, ShieldCheck } from "lucide-react";
+import { useLang } from "@/lib/i18n";
 
 /*
  * The core idea in one loop: shops on a Marol street grid breathe with demand,
@@ -116,6 +117,11 @@ function makeGlow(color: string) {
 }
 
 export function MohallaVisual() {
+  const { tx } = useLang();
+  const labelsRef = useRef({ funded: "20 shops · funded", pooling: "11 shops pooling" });
+  useEffect(() => {
+    labelsRef.current = { funded: tx("20 shops · funded", "20 दुकानें · पूरा"), pooling: tx("11 shops pooling", "11 दुकानें जुड़ रही हैं") };
+  }, [tx]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
@@ -293,7 +299,7 @@ export function MohallaVisual() {
         shownFunded = f;
         fundedRef.current.style.opacity = String(f);
         fundedRef.current.style.transform = f ? "translateY(0) scale(1)" : "translateY(6px) scale(0.96)";
-        if (shopsRef.current) shopsRef.current.textContent = f ? "20 shops · funded" : "11 shops pooling";
+        if (shopsRef.current) shopsRef.current.textContent = f ? labelsRef.current.funded : labelsRef.current.pooling;
       }
     }
 
@@ -344,16 +350,16 @@ export function MohallaVisual() {
     <div className="relative">
       <div
         ref={wrapRef}
-        className="relative aspect-[5/4] w-full overflow-hidden rounded-[32px] bg-gradient-to-b from-white to-[#eef5fb] hairline shadow-[var(--shadow-lift)]"
+        className="relative aspect-[5/4] w-full overflow-hidden rounded-[28px] bg-surface shadow-[inset_0_0_0_1px_var(--line),var(--shadow-lift)]"
       >
-        <div className="bg-grid absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+        <div className="bg-grid absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
         {/* centre label */}
         <div
           className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
           style={{ left: `${(CX / W) * 100}%`, top: `${(CY / H) * 100}%` }}
         >
-          <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3 sm:text-[11px]">Cola 2L</span>
+          <span className="text-[10.5px] font-medium text-ink-3 sm:text-[12px]">Cola 2L</span>
           <span className="tabular text-[17px] font-semibold leading-none tracking-[-0.02em] text-ink sm:text-[22px]">
             <span ref={countRef}>{START}</span>
             <span className="text-ink-3">/{TARGET}</span>
@@ -365,10 +371,10 @@ export function MohallaVisual() {
         >
           <div
             ref={fundedRef}
-            className="inline-flex items-center gap-1 rounded-full bg-ok px-2.5 py-1 text-[11px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(18,161,80,0.8)] transition-[opacity,transform] duration-500 sm:text-[12px]"
+            className="inline-flex items-center gap-1 rounded-full bg-ok px-2.5 py-1 text-[11px] font-semibold text-white shadow-[0_1px_2px_rgba(18,161,80,0.3)] transition-[opacity,transform] duration-500 sm:text-[12px]"
             style={{ opacity: 0, transform: "translateY(6px) scale(0.96)" }}
           >
-            <Check className="size-3" strokeWidth={3} aria-hidden /> 6% slab unlocked
+            <Check className="size-3" strokeWidth={3} aria-hidden /> {tx("6% slab unlocked", "6% slab मिल गया")}
           </div>
         </div>
         <span className="sr-only">
@@ -379,13 +385,13 @@ export function MohallaVisual() {
 
       {/* floating context chips */}
       <div className="pointer-events-none absolute -left-2 top-6 hidden animate-float sm:block lg:-left-8">
-        <div className="glass flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 hairline shadow-[var(--shadow-lift)]">
+        <div className="flex items-center gap-2.5 rounded-[18px] bg-glass-strong px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-lift)] backdrop-blur-xl backdrop-saturate-[1.8]">
           <span className="grid size-8 place-items-center rounded-xl bg-brand-soft text-brand-ink">
             <TrendingUp className="size-4" aria-hidden />
           </span>
           <div className="leading-tight">
-            <p className="text-[13px] font-semibold text-ink">Cold drinks ↑ 2.3x</p>
-            <p className="text-[11.5px] text-ink-3">New Year week · Marol</p>
+            <p className="tabular text-[13px] font-semibold text-ink">{tx("Cold drinks ↑ 2.3x", "ठंडे पेय ↑ 2.3x")}</p>
+            <p className="text-[11.5px] text-ink-3">{tx("New Year week · Marol", "नए साल का हफ़्ता · Marol")}</p>
           </div>
         </div>
       </div>
@@ -393,14 +399,14 @@ export function MohallaVisual() {
         className="pointer-events-none absolute -right-2 bottom-8 hidden animate-float sm:block lg:-right-8"
         style={{ animationDelay: "-3s" }}
       >
-        <div className="glass flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 hairline shadow-[var(--shadow-lift)]">
+        <div className="flex items-center gap-2.5 rounded-[18px] bg-glass-strong px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-lift)] backdrop-blur-xl backdrop-saturate-[1.8]">
           <span className="grid size-8 place-items-center rounded-xl bg-ok-soft text-ok">
             <ShieldCheck className="size-4" aria-hidden />
           </span>
           <div className="leading-tight">
-            <p className="text-[13px] font-semibold text-ink">Escrow on Sepolia</p>
+            <p className="text-[13px] font-semibold text-ink">{tx("Escrow on Sepolia", "Sepolia पर escrow")}</p>
             <p className="text-[11.5px] text-ink-3">
-              <span ref={shopsRef}>11 shops pooling</span>
+              <span ref={shopsRef}>{tx("11 shops pooling", "11 दुकानें जुड़ रही हैं")}</span>
             </p>
           </div>
         </div>

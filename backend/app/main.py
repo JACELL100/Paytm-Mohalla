@@ -63,3 +63,7 @@ app.include_router(data_router.router)
 from .routers import live as live_router  # noqa: E402  (live mode: onboarding, geo, schemes, start a pool)
 
 app.include_router(live_router.router)
+
+from .routers import delivery as delivery_router  # noqa: E402  (delivery QR on-chain: DeliveryLedger)
+
+app.include_router(delivery_router.router)

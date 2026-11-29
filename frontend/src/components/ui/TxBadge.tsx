@@ -25,6 +25,10 @@ const KIND: Record<TxRef["kind"], string> = {
   refund: "Refund",
   mark_failed: "Pool closed",
   attest: "Attestation",
+  register_id: "Shop identity",
+  issue_voucher: "Delivery QR issued",
+  record_decision: "Delivery decision",
+  cancel_voucher: "Delivery QR cancelled",
 };
 
 export function useTx(tx: TxRef | null | undefined) {
@@ -42,7 +46,7 @@ export function TxBadge({ tx: initial, lang = "en", className, showKind }: { tx:
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-2xl px-3.5 py-3 transition-colors duration-500",
+        "flex items-center gap-3 rounded-[18px] px-3.5 py-3 transition-colors duration-500",
         busy && "bg-brand-soft",
         ok && "bg-ok-soft",
         s === "failed" && "bg-danger-soft",
@@ -59,9 +63,9 @@ export function TxBadge({ tx: initial, lang = "en", className, showKind }: { tx:
           {ok && (
             <motion.span
               key="ok"
-              initial={{ scale: 0.4, opacity: 0, rotate: -30 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: "spring", stiffness: 500, damping: 18 }}
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 500, damping: 26 }}
               className="grid size-8 place-items-center rounded-full bg-ok text-white"
             >
               {s === "simulated" ? <Cpu className="size-4" /> : <Check className="size-4" strokeWidth={3} />}
@@ -90,7 +94,7 @@ export function TxBadge({ tx: initial, lang = "en", className, showKind }: { tx:
         </AnimatePresence>
         <p className="mt-0.5 truncate font-mono text-[11.5px] text-ink-3">
           {showKind && <span className="mr-1.5 font-sans">{KIND[tx.kind]} ·</span>}
-          {tx.tx_hash ? shortHash(tx.tx_hash, 10) : "gasless · relayed by Mohalla"}
+          {tx.tx_hash ? shortHash(tx.tx_hash, 10) : lang === "hi" ? "बिना gas · Mohalla द्वारा भेजा गया" : "Gasless · relayed by Mohalla"}
         </p>
       </div>
       {tx.explorer_url && (
@@ -98,7 +102,7 @@ export function TxBadge({ tx: initial, lang = "en", className, showKind }: { tx:
           href={tx.explorer_url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink hairline transition hover:bg-surface-2"
+          className="press inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[12px] font-medium text-ink hairline hover:bg-surface-2"
         >
           {L.view[lang]} <ExternalLink className="size-3" />
         </a>

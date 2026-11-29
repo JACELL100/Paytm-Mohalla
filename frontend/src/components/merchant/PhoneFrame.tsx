@@ -5,9 +5,9 @@ import { useSyncExternalStore } from "react";
 import { useMe } from "@/components/RoleGate";
 import { Logo } from "@/components/ui/Logo";
 import { Skeleton } from "@/components/ui/primitives";
+import { LangToggle } from "@/components/ui/LangToggle";
 import { useDemoNow } from "@/lib/clock";
 import { mocksEnabled } from "@/lib/config";
-import { cn } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
 import { setMerchantView } from "@/lib/merchant-view";
 
@@ -41,25 +41,22 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
     () => false,
   );
   const me = useMe();
-  const { lang } = useLang();
-  const hi = lang === "hi";
+  const { tx } = useLang();
   const m = me?.merchant ?? null;
   const area = m?.area_name?.trim();
   return (
-    <div className="relative min-h-dvh md:flex md:h-dvh md:items-center md:justify-center md:gap-16 md:overflow-clip md:bg-[#e9edf3] md:p-6">
+    <div className="relative min-h-dvh md:flex md:h-dvh md:items-center md:justify-center md:gap-16 md:overflow-clip md:bg-[#eceff4] md:p-6 dark:md:bg-bg">
       {/* ambient background */}
       <div aria-hidden className="pointer-events-none absolute inset-0 hidden md:block">
-        <div className="absolute -left-40 -top-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(0,186,242,0.28),transparent_65%)] blur-2xl" />
-        <div className="absolute -bottom-52 -right-40 size-[720px] rounded-full bg-[radial-gradient(circle,rgba(0,46,110,0.22),transparent_65%)] blur-2xl" />
-        <div className="absolute inset-0 bg-grid opacity-40 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(255,255,255,0.9),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_50%_40%,rgba(255,255,255,0.04),transparent_70%)]" />
       </div>
 
       <aside className="relative z-10 hidden max-w-[300px] lg:block">
         <Logo size={30} />
-        <p className={cn("mt-8 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-3", hi && "lang-hi")}>{hi ? "आपकी दुकान" : "Your shop"}</p>
+        <p className="mt-10 text-[13px] font-medium text-ink-3">{tx("Your shop", "आपकी दुकान")}</p>
         {m ? (
           <>
-            <h2 className="mt-2 text-[30px] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">{m.name}</h2>
+            <h2 className="mt-1.5 text-[30px] font-semibold leading-[1.08] tracking-[-0.04em] text-ink">{m.name}</h2>
             {area && (
               <p className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-2">
                 <MapPin className="size-4 text-ink-3" aria-hidden /> {area}
@@ -72,19 +69,24 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
             <Skeleton className="h-4 w-32" />
           </div>
         )}
-        <p className={cn("mt-3 text-[15px] leading-relaxed text-ink-2", hi && "lang-hi")}>
-          {hi
-            ? "आपका Mohalla ऐप, फ़ोन जैसा: बोलकर order करें, पास की दुकानों के साथ pool में बचत करें।"
-            : "Your Mohalla app as it looks on a phone: order by voice and save by pooling with shops nearby."}
+        <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
+          {tx(
+            "Your Mohalla app as it looks on a phone: order by voice and save by pooling with shops nearby.",
+            "आपका Mohalla ऐप, फ़ोन जैसा: बोलकर order करें, पास की दुकानों के साथ pool में बचत करें।",
+          )}
         </p>
+        <div className="mt-8 flex items-center justify-between rounded-2xl bg-surface px-4 py-2.5 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-soft)]">
+          <span className="text-[14px] font-medium text-ink">{tx("Language", "भाषा")}</span>
+          <LangToggle />
+        </div>
         <button
           onClick={() => setMerchantView("desktop")}
-          className="mt-8 flex w-full items-center justify-between rounded-2xl bg-white/70 px-4 py-3 text-[14px] font-medium text-ink shadow-[var(--shadow-soft)] backdrop-blur transition hover:bg-white dark:bg-surface/70 dark:hover:bg-surface"
+          className="mt-3 flex w-full items-center justify-between rounded-2xl bg-surface px-4 py-3 text-[14px] font-medium text-ink shadow-[inset_0_0_0_1px_var(--line),var(--shadow-soft)] transition hover:shadow-[inset_0_0_0_1px_var(--line),var(--shadow-lift)] active:scale-[0.99]"
         >
-          <span className={hi ? "lang-hi" : undefined}>{hi ? "डेस्कटॉप व्यू" : "Desktop view"}</span>
+          <span>{tx("Desktop view", "डेस्कटॉप व्यू")}</span>
           <Monitor className="size-4 text-ink-3" aria-hidden />
         </button>
-        {mocks && <p className="mt-6 inline-flex rounded-full bg-white/70 px-3 py-1 text-[12px] font-medium text-ink-2">Running on mock data</p>}
+        {mocks && <p className="mt-6 inline-flex rounded-full bg-surface-2 px-3 py-1 text-[12px] font-medium text-ink-2">{tx("Running on mock data", "Mock data पर चल रहा है")}</p>}
       </aside>
 
       {/* md..lg: the aside is hidden, so offer the switch as a floating pill */}
@@ -93,7 +95,7 @@ export function PhoneFrame({ children }: { children: React.ReactNode }) {
         className="glass absolute right-5 top-5 z-20 hidden h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-ink shadow-[var(--shadow-soft)] hairline transition hover:text-ink-2 md:inline-flex lg:hidden"
       >
         <Monitor className="size-3.5" aria-hidden />
-        <span className={hi ? "lang-hi" : undefined}>{hi ? "डेस्कटॉप व्यू" : "Desktop view"}</span>
+        <span>{tx("Desktop view", "डेस्कटॉप व्यू")}</span>
       </button>
 
       <div className="relative z-10 md:shrink-0">

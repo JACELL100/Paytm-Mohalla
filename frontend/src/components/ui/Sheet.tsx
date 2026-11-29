@@ -42,19 +42,19 @@ export function Sheet({
             <div className="pointer-events-auto absolute inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true">
               <motion.button
                 aria-label="Close"
-                className="absolute inset-0 cursor-default bg-[#020611]/45 backdrop-blur-[3px]"
+                className="absolute inset-0 cursor-default bg-[#020611]/40 backdrop-blur-[6px]"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={onClose}
               />
               <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 14 }}
+                initial={{ opacity: 0, scale: 0.97, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.16 } }}
-                transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                exit={{ opacity: 0, scale: 0.98, y: 6, transition: { duration: 0.16 } }}
+                transition={{ type: "spring", stiffness: 420, damping: 36 }}
                 className={cn(
-                  "relative z-10 max-h-[min(88dvh,820px)] w-full max-w-[480px] overflow-y-auto rounded-[28px] bg-surface px-6 pb-7 pt-5 shadow-[var(--shadow-float)] hairline",
+                  "relative z-10 max-h-[min(88dvh,820px)] w-full max-w-[480px] overflow-y-auto rounded-[26px] bg-surface px-6 pb-7 pt-5 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-float)]",
                   className,
                 )}
               >
@@ -81,7 +81,7 @@ export function Sheet({
         <div className="pointer-events-auto absolute inset-0 z-[60] flex items-end" role="dialog" aria-modal="true">
           <motion.button
             aria-label="Close"
-            className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#020611]/35 backdrop-blur-[3px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -91,7 +91,7 @@ export function Sheet({
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 380, damping: 38 }}
+            transition={{ type: "spring", stiffness: 400, damping: 40 }}
             drag="y"
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
@@ -103,7 +103,7 @@ export function Sheet({
               className,
             )}
           >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-surface-3" />
+            <div className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-ink/15" />
             {title && <div className="mb-4 text-[19px] font-semibold tracking-[-0.02em] text-ink">{title}</div>}
             {children}
           </motion.div>
@@ -139,19 +139,19 @@ export function Modal({
       {open && (
         <div className="fixed inset-0 z-[1250] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={label}>
           <motion.div
-            className="absolute inset-0 bg-[#020611]/55 backdrop-blur-md"
+            className="absolute inset-0 bg-[#020611]/45 backdrop-blur-[6px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.16 } }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            exit={{ opacity: 0, scale: 0.98, y: 6, transition: { duration: 0.16 } }}
+            transition={{ type: "spring", stiffness: 420, damping: 36 }}
             className={cn(
-              "relative z-10 w-full max-w-lg rounded-[28px] bg-surface p-6 shadow-[var(--shadow-float)] hairline",
+              "relative z-10 w-full max-w-lg rounded-[26px] bg-surface p-6 shadow-[inset_0_0_0_1px_var(--line),var(--shadow-float)]",
               className,
             )}
           >

@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import { useLang } from "@/lib/i18n";
 import { Reveal } from "./Reveal";
 
 const STACK = [
@@ -22,7 +23,7 @@ const STACK = [
 
 function Pill({ t }: { t: string }) {
   return (
-    <span className="inline-flex h-11 shrink-0 items-center rounded-full bg-surface px-5 text-[14.5px] font-medium tracking-[-0.01em] text-ink-2 hairline">
+    <span className="inline-flex h-10 shrink-0 items-center rounded-full bg-surface px-4.5 text-[14px] font-medium tracking-[-0.01em] text-ink-2 hairline">
       {t}
     </span>
   );
@@ -30,12 +31,16 @@ function Pill({ t }: { t: string }) {
 
 export function TechStrip() {
   const reduce = useReducedMotion();
+  const { tx } = useLang();
   return (
     <section aria-label="Technology" className="border-y border-line py-14">
       <Reveal className="mx-auto max-w-6xl px-5 text-center sm:px-8">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-3">Built with open models and open rails</p>
+        <p className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{tx("Built with open models and open rails", "खुले models और खुली rails पर बना")}</p>
         <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">
-          Grounded in open data: real shop locations from OpenStreetMap, real Mumbai weather from Open-Meteo, and festival calendars from the open-source <span className="font-mono text-[13px]">holidays</span> package.
+          {tx(
+            "Grounded in open data: real shop locations from OpenStreetMap, real Mumbai weather from Open-Meteo, and festival calendars from the open-source holidays package.",
+            "खुले data पर आधारित: OpenStreetMap से असली दुकानों की जगह, Open-Meteo से मुंबई का असली मौसम, और open-source holidays package से त्योहारों का calendar।",
+          )}
         </p>
       </Reveal>
       {reduce ? (
