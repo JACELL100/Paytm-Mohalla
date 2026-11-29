@@ -7,6 +7,7 @@ import { useState } from "react";
 import { AlertTriangle, ArrowRight, Boxes, CalendarClock, CheckCircle2, ChevronDown, IndianRupee, LogOut, PackageOpen, QrCode, Timer, Truck, type LucideIcon } from "lucide-react";
 import { RoleGate, useMe } from "@/components/RoleGate";
 import { Button } from "@/components/ui/Button";
+import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { Logo } from "@/components/ui/Logo";
 import { LangToggle } from "@/components/ui/LangToggle";
 import { Badge, NumberTicker, Skeleton } from "@/components/ui/primitives";
@@ -327,8 +328,9 @@ function Dashboard() {
         <Summary s={summary.data} />
       </div>
 
-      <div className="mt-4">
+      <div className="mt-4 space-y-4">
         <SupplyAlertStrip />
+        <TelegramAlertCard />
       </div>
 
       <section className="mt-12" aria-labelledby="funded-h">

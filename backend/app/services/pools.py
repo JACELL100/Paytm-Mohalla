@@ -40,7 +40,7 @@ from ..models import (
     Scheme,
     Sku,
 )
-from . import cache, nudges, supply_risk
+from . import cache, nudges, supply_risk, telegram
 from .common import discounted_price, fee_of, haversine_km, sku_dict
 from .credit import loan_dict
 
@@ -336,6 +336,11 @@ async def commit_many(session: AsyncSession, pool: Pool, joins: list[Join], memb
     members[:0] = sorted([c for c, _ in out], key=lambda c: c.created_at, reverse=True)
     if pool.committed_cases >= pool.target_cases:
         await mark_funded(session, pool, members, notify=notify)
+    elif notify:
+        for j in joins:
+            await telegram.notify_pool_joined(
+                session, pool, j.merchant, j.cases, j.cases * pool.case_price_paise, has_loan=j.loan is not None
+            )
     cache.bump()
     return out
 
@@ -364,6 +369,7 @@ async def mark_funded(session: AsyncSession, pool: Pool, members: list[PoolCommi
             m = st.merchants[c.merchant_id]
             hi, en = nudges.funded_text(m, sku.name, sku.name_hi, pool.target_cases, c.cases, dist.name)
             await nudges.create(session, m, "pool_funded", hi, en, pool.id, llm_ok=False)
+        await telegram.notify_pool_funded(session, pool, [c.merchant_id for c in members])
 
 
 async def fail_pool(session: AsyncSession, pool: Pool, members: list[PoolCommitment] | None = None) -> None:
@@ -396,6 +402,7 @@ async def fail_pool(session: AsyncSession, pool: Pool, members: list[PoolCommitm
                                       "amount_paise": c.amount_paise}, depends_on=mf.id))
     await _adjust_balances(session, deltas)
     await _set_invite_status(session, pool.id, deltas.keys(), "invited")
+    await telegram.notify_pool_failed(session, pool, [c.merchant_id for c in live])
     cache.bump()
 
 

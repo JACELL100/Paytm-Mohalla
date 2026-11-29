@@ -398,6 +398,43 @@ class DemoSnapshot(Base):
     data: Mapped[dict] = mapped_column(JSON)
 
 
+class TelegramSubscription(Base):
+    """Telegram chat subscriptions for real-time Mohalla alerts (merchants, distributors, customers, ops)."""
+
+    __tablename__ = "telegram_subscriptions"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
+    username: Mapped[str | None] = mapped_column(String(64))
+    first_name: Mapped[str | None] = mapped_column(String(120))
+    role: Mapped[str] = mapped_column(String(16), default="merchant", index=True)  # merchant|distributor|ops|customer
+    merchant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("merchants.id"), index=True)
+    distributor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("distributors.id"), index=True)
+    lang: Mapped[str] = mapped_column(String(4), default="hi")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class FlashDeal(Base):
+    """Hyperlocal customer deal broadcast via Telegram when a kirana unlocks a bulk pool slab."""
+
+    __tablename__ = "flash_deals"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    merchant_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("merchants.id"), index=True)
+    pool_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    sku_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("skus.id"))
+    title_en: Mapped[str] = mapped_column(String(160))
+    title_hi: Mapped[str] = mapped_column(String(160))
+    discount_pct: Mapped[int] = mapped_column(Integer)
+    original_price_paise: Mapped[int] = mapped_column(Integer)
+    deal_price_paise: Mapped[int] = mapped_column(Integer)
+    coupon_code: Mapped[str] = mapped_column(String(32), unique=True)
+    broadcast_count: Mapped[int] = mapped_column(Integer, default=0)
+    claims_count: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(TZDateTime)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
 # ------------------------------------------------------------------ web calls + reminder calls (Agent C)
 class MerchantPresence(Base):
     """When the merchant app last polled GET /m/incoming-call (the app is open = an in-app call can ring)."""

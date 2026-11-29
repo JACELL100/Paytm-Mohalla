@@ -124,6 +124,11 @@ class Settings(BaseSettings):
     frontend_origin_regex: str | None = None  # e.g. https://paytm-mohalla.*\.vercel\.app
     public_api_url: str = "http://localhost:8000"
 
+    # telegram bot
+    telegram_bot_token: str | None = None
+    telegram_bot_username: str = "PaytmMohallaAlertBot"
+    telegram_polling: bool = True
+
     @property
     def effective_auth_mode(self) -> str:
         if self.auth_mode in ("dev", "supabase"):

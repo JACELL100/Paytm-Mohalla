@@ -25,6 +25,7 @@ import type {
   DemoState,
   DistributorOrder,
   DistributorSummary,
+  FlashDeal,
   ForecastDetail,
   Health,
   HomeResponse,
@@ -38,6 +39,8 @@ import type {
   SupplyOverview,
   Pool,
   Role,
+  ScannedInvoice,
+  TelegramStatus,
   TrustResponse,
   TxRef,
   VoiceTurnResponse,
@@ -156,6 +159,16 @@ export const api = {
   confirmDelivery: (qr_payload: string) => post<DeliveryConfirmResponse>("/m/deliveries/confirm", { qr_payload }),
   trustMe: () => get<TrustResponse>("/trust/me"),
   tx: (id: string) => get<TxRef>(`/txs/${enc(id)}`),
+  invoices: () => get<ScannedInvoice[]>("/m/invoices"),
+  scanInvoice: (file?: File | null, sample?: boolean) => {
+    const fd = new FormData();
+    if (file) fd.append("image", file, file.name);
+    if (sample || !file) fd.append("sample", "true");
+    return request<ScannedInvoice>("POST", "/m/invoices/scan", fd);
+  },
+  flashDeals: () => get<FlashDeal[]>("/m/flash-deals"),
+  createFlashDeal: (b: { pool_id?: string; sku_id?: string; discount_pct: number; hours_valid?: number }) =>
+    post<FlashDeal>("/m/flash-deals", b),
 
   // distributor
   dOrders: () => get<DistributorOrder[]>("/d/orders"),
@@ -197,6 +210,10 @@ export const api = {
   gateway: () => get<GatewayStatus>("/calls/gateway"),
   reportIssue: (b: { pool_id: string; kind: IssueKind; note: string; eta?: string }) => post<IssueReportResponse>("/d/issues", b),
   issues: () => get<Issue[]>("/d/issues"),
+
+  // telegram notifications
+  telegramStatus: () => get<TelegramStatus>("/telegram/status"),
+  telegramTest: (message?: string) => post<{ ok: boolean; sent: number; reason?: string }>("/telegram/test", message ? { message } : {}),
 
   // in-app (web) calls: audio goes browser <-> call worker over WebSocket (src/lib/webcall)
   webCall: () => post<WebCallSession>("/m/web-call"),

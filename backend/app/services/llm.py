@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import re
@@ -76,3 +77,47 @@ async def transcribe(audio: bytes, filename: str, content_type: str | None, lang
     except Exception as e:  # noqa: BLE001
         log.warning("STT failed: %s", e)
         return None
+
+
+async def vision_json(
+    system: str,
+    user: str,
+    image_bytes: bytes,
+    content_type: str = "image/jpeg",
+    max_tokens: int = 900,
+) -> dict | None:
+    """Multimodal vision JSON extraction via Groq (tries configured vision model, then llama-4-scout fallback)."""
+    c = client()
+    if c is None:
+        return None
+    b64 = base64.b64encode(image_bytes).decode("ascii")
+    mime = content_type if content_type and content_type.startswith("image/") else "image/jpeg"
+    data_url = f"data:{mime};base64,{b64}"
+    msgs = [
+        {"role": "system", "content": system + " Output only a valid JSON object."},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": user},
+                {"type": "image_url", "image_url": {"url": data_url}},
+            ],
+        },
+    ]
+    models_to_try = []
+    for m in (settings.groq_model_vision, "meta-llama/llama-4-scout-17b-16e-instruct"):
+        if m and m not in models_to_try:
+            models_to_try.append(m)
+    for model in models_to_try:
+        try:
+            r = await c.chat.completions.create(
+                model=model,
+                temperature=0.1,
+                max_tokens=max_tokens,
+                messages=msgs,
+            )
+            out = _extract_json(r.choices[0].message.content or "")
+            if out:
+                return out
+        except Exception as e:  # noqa: BLE001
+            log.warning("Vision call (%s) failed: %s", model, e)
+    return None

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, ChevronRight, Clock, Layers, Mic, Phone, PiggyBank, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronRight, Clock, Layers, Mic, Phone, PiggyBank, Receipt, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { useLang } from "@/lib/i18n";
@@ -18,6 +18,8 @@ import { LangToggle, SignOutButton } from "@/components/merchant/MHeader";
 import { CallMeRow, LiveCallCard } from "@/components/merchant/calls";
 import { EmptyPools } from "@/components/merchant/EmptyPools";
 import { SimulationBadge } from "@/components/ui/SimulationBadge";
+import { FlashDealCard } from "@/components/merchant/FlashDealCard";
+import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { RealDataRow, TopupButton } from "@/components/data/HomeBits";
 import { useMe } from "@/components/RoleGate";
 import { DeliveryQrHomeCard } from "@/components/delivery/MerchantVouchers";
@@ -159,6 +161,38 @@ export default function MerchantHome() {
 
           <Rise i={5}>
             <CallMeRow />
+          </Rise>
+
+          <Rise i={6}>
+            <Link
+              href="/m/bills"
+              className="surface-card lift flex items-center justify-between gap-3 p-4 transition active:scale-[0.985]"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+                  <Receipt className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-semibold text-ink">
+                    {lang === "hi" ? "बिल स्कैन करें (AI Vision)" : "Snap-a-Bill Vision AI"}
+                  </p>
+                  <p className="truncate text-[12px] text-ink-3">
+                    {lang === "hi" ? "पेपर बिल से स्टॉक जोड़ें और बचत देखें" : "Sync stock from distributor bills & find pool savings"}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-navy px-3 py-1.5 text-[12px] font-semibold text-white">
+                {lang === "hi" ? "स्कैन" : "Scan"} <ArrowRight className="size-3.5" />
+              </span>
+            </Link>
+          </Rise>
+
+          <Rise i={6}>
+            <FlashDealCard />
+          </Rise>
+
+          <Rise i={6}>
+            <TelegramAlertCard compact />
           </Rise>
 
           <Rise i={6}>
@@ -455,6 +489,30 @@ function DesktopHome({ h, now, title, onForecast }: { h: HomeResponse | undefine
                 <SectionHeader title={tx("Sales & stock", "बिक्री और स्टॉक")} />
                 <RealDataRow />
               </Rise>
+
+              <Link
+                href="/m/bills"
+                className="surface-card lift flex items-center justify-between gap-3 p-4"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+                    <Receipt className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-ink">
+                      {lang === "hi" ? "बिल स्कैन करें (AI Vision)" : "Snap-a-Bill Vision AI"}
+                    </p>
+                    <p className="truncate text-[12px] text-ink-3">
+                      {lang === "hi" ? "पेपर बिल से स्टॉक जोड़ें और बचत देखें" : "Sync stock from distributor bills & find pool savings"}
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-navy px-3 py-1.5 text-[12px] font-semibold text-white">
+                  {lang === "hi" ? "स्कैन" : "Scan"} <ArrowRight className="size-3.5" />
+                </span>
+              </Link>
+
+              <FlashDealCard />
             </>
           )}
         </div>
@@ -473,6 +531,7 @@ function DesktopHome({ h, now, title, onForecast }: { h: HomeResponse | undefine
               <Rise i={3}>
                 <TrustCard score={h.trust.score} band={h.trust.band} />
               </Rise>
+              <TelegramAlertCard compact />
               <Rise i={4}>
                 <SectionHeader
                   title={tx("Talk to Saathi", "साथी से बात")}

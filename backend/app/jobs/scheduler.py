@@ -13,7 +13,7 @@ import logging
 from ..chain import relayer
 from ..core.config import settings
 from ..core.db import SessionLocal
-from ..services import pools, supply_risk
+from ..services import pools, supply_risk, telegram
 
 log = logging.getLogger("mohalla.jobs")
 
@@ -31,14 +31,18 @@ async def _loop(name: str, interval: float, fn) -> None:
 
 
 def start() -> list[asyncio.Task]:
-    if not settings.background_jobs:
-        return []
-    tasks = [
-        asyncio.create_task(_loop("relayer", settings.relayer_interval_seconds, relayer.tick)),
-        asyncio.create_task(_loop("closer", settings.job_interval_seconds, pools.close_expired)),
-    ]
-    if settings.supply_risk_enabled:
-        tasks.append(asyncio.create_task(_loop("supply", 60.0, supply_risk.tick)))
+    tasks: list[asyncio.Task] = []
+    if settings.background_jobs:
+        tasks.extend([
+            asyncio.create_task(_loop("relayer", settings.relayer_interval_seconds, relayer.tick)),
+            asyncio.create_task(_loop("closer", settings.job_interval_seconds, pools.close_expired)),
+        ])
+        if settings.supply_risk_enabled:
+            tasks.append(asyncio.create_task(_loop("supply", 60.0, supply_risk.tick)))
+    # Telegram allows ONE getUpdates poller per bot token. Poll only where the background jobs run (Render),
+    # so a teammate's local backend (BACKGROUND_JOBS=false) never steals the bot's messages.
+    if settings.background_jobs and telegram.enabled() and settings.telegram_polling:
+        tasks.append(asyncio.create_task(telegram.poll_loop()))
     return tasks
 
 

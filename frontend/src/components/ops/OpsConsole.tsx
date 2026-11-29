@@ -7,6 +7,7 @@ import { Cpu, LogOut, Moon, Sprout, Sun } from "lucide-react";
 import { RoleGate } from "@/components/RoleGate";
 import { LangToggle } from "@/components/ui/LangToggle";
 import { Logo } from "@/components/ui/Logo";
+import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { useLang } from "@/lib/i18n";
 import { stripEmoji } from "@/lib/icons";
 import { Skeleton } from "@/components/ui/primitives";
@@ -185,6 +186,10 @@ function Console({ dark }: { dark: boolean }) {
         <div className="mt-8">
           <KpiTiles kpis={kpis.data} />
         </div>
+      </section>
+
+      <section className="mx-auto mt-6 max-w-[1600px] px-6">
+        <TelegramAlertCard />
       </section>
 
       <section className="mx-auto mt-8 max-w-[1600px] px-6">

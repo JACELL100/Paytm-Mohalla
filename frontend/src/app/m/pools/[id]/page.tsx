@@ -19,6 +19,7 @@ import { toast } from "@/components/ui/Toaster";
 import { MHeader } from "@/components/merchant/MHeader";
 import { PoolProgress } from "@/components/merchant/PoolProgress";
 import { ConfirmCard } from "@/components/merchant/ConfirmCard";
+import { FlashDealCard } from "@/components/merchant/FlashDealCard";
 import { Eyebrow, Rise, SectionHeader, SPRING, Stepper, Switch } from "@/components/merchant/bits";
 import { useMerchantLayout } from "@/lib/merchant-view";
 import type { CreditOffer, DeliveryStatus, HomeResponse, PendingAction, Pool } from "@/lib/types";
@@ -434,6 +435,7 @@ export default function PoolPage() {
           <div className="space-y-5 lg:col-start-1 lg:row-start-1">
             <Rise i={0}>{hero}</Rise>
             {banners}
+            {funded && <FlashDealCard poolId={pool.id} skuId={pool.sku.id} skuName={pool.sku.name} />}
             <Rise i={1}>{price}</Rise>
           </div>
           <aside className="space-y-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -451,6 +453,7 @@ export default function PoolPage() {
         <div className="space-y-3.5 px-4">
           <Rise i={0}>{hero}</Rise>
           {banners}
+          {funded && <FlashDealCard poolId={pool.id} skuId={pool.sku.id} skuName={pool.sku.name} />}
           <Rise i={1}>{price}</Rise>
           {why && <Rise i={2}>{why}</Rise>}
           {myOrder && <Rise i={2}>{myOrder}</Rise>}

@@ -73,6 +73,17 @@ export default function ScanPage() {
     <div>
       <MHeader title={t("scan_title")} subtitle={tx("Confirm the delivery to release payment", "Delivery पक्की करें, भुगतान जारी होगा")} />
       <div className={desktop ? "mx-auto max-w-[960px]" : "px-4"}>
+        <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-surface-2 p-1 text-[12.5px] font-semibold">
+          <span className="grid h-9 place-items-center rounded-xl bg-surface text-ink shadow-[var(--shadow-soft)]">
+            {lang === "hi" ? "डिलीवरी QR" : "Delivery QR"}
+          </span>
+          <Link
+            href="/m/bills"
+            className="grid h-9 place-items-center rounded-xl text-ink-3 transition hover:text-ink"
+          >
+            {lang === "hi" ? "बिल स्कैन AI" : "Snap-a-Bill AI"}
+          </Link>
+        </div>
         <AnimatePresence mode="wait">
           {legacy ? (
             <Success key="ok" r={legacy} onAgain={reset} desktop={desktop} />
