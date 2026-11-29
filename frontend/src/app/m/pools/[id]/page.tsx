@@ -277,10 +277,20 @@ export default function PoolPage() {
         </p>
       )}
       {mine.commit_tx && <TxBadge tx={mine.commit_tx} lang={lang} className="mt-3" />}
+      {open && (
+        <p className="mt-3 text-[12.5px] leading-snug text-ink-3">
+          {tx(
+            "The escrow takes one order per shop per pool. Nearby shops filling the rest unlock the pool.",
+            "एस्क्रो में हर दुकान का एक पूल में एक ही ऑर्डर होता है। बाकी case आसपास की दुकानें भरेंगी।",
+          )}
+        </p>
+      )}
     </Card>
   );
 
-  const joinPanel = open && remaining > 0 && (
+  // The escrow contract (MohallaPools.commitFor) accepts one commitment per shop per pool, so once a shop has
+  // joined there is nothing more to add here; offering it only led to "You have already joined this pool".
+  const joinPanel = open && remaining > 0 && !committed && (
     <Card className="p-5 md:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-ink">{committed ? tx("Add more cases", "और case जोड़ें") : t("how_many")}</h2>
