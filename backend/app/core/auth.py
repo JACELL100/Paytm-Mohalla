@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import httpx
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Distributor, Merchant, Profile
@@ -78,6 +79,8 @@ async def current_user(authorization: str | None = Header(default=None),
         raise HTTPException(401, "Missing bearer token")
     token = authorization.split(" ", 1)[1].strip()
     mode = settings.effective_auth_mode
+    if token.startswith("dev-") and not settings.demo_mode:  # live mode: no demo accounts
+        raise HTTPException(401, "Demo accounts are off (live mode). Sign in with Google or email.")
     if token.startswith("dev-") and (mode == "dev" or settings.demo_mode):
         u = await _fetch(session, Profile.dev_token == token)
         if not u:
@@ -88,14 +91,26 @@ async def current_user(authorization: str | None = Header(default=None),
     user = await _supabase_user(token)
     uid = uuid.UUID(user["id"])
     u = await _fetch(session, Profile.id == uid)
+    from ..services.live import is_ops_email  # OPS_EMAILS users become ops automatically
+
     if u:
+        if u.profile.role is None and is_ops_email(u.profile.email or user.get("email")):
+            u.profile.role = "ops"
+            await session.commit()
         return u
     meta = user.get("user_metadata") or {}
-    p = Profile(id=uid, role=None, email=user.get("email"),
+    p = Profile(id=uid, role="ops" if is_ops_email(user.get("email")) else None, email=user.get("email"),
                 display_name=meta.get("full_name") or meta.get("name") or (user.get("email") or "").split("@")[0],
                 lang="hi", created_at=clock.now())
     session.add(p)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:  # the app's first requests arrive in parallel: another one created the profile
+        await session.rollback()
+        u = await _fetch(session, Profile.id == uid)
+        if u:
+            return u
+        raise
     return CurrentUser(p, None, None)
 
 
@@ -105,6 +120,10 @@ def require_role(*roles: str):
             raise HTTPException(403, f"This needs role {' or '.join(roles)} (you are {user.role or 'not onboarded'})")
         if user.role == "merchant" and not user.merchant:
             raise HTTPException(403, "No shop linked to this account yet. POST /onboarding first")
+        if not settings.demo_mode and ((user.role == "merchant" and user.merchant.is_simulated)
+                                       or (user.role == "distributor" and user.distributor is not None
+                                           and user.distributor.is_simulated)):
+            raise HTTPException(403, "Live mode: this account is linked to a sandbox shop. Set up your own first.")
         return user
 
     return dep

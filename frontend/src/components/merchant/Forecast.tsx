@@ -9,9 +9,11 @@ import { useLang } from "@/lib/i18n";
 import { cn, fmtDay, inr } from "@/lib/format";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/primitives";
+import Link from "next/link";
+import { BasisChip } from "@/components/data/bits";
 import type { ForecastDetail, ForecastSummary } from "@/lib/types";
 
-export function ForecastCard({ f, onOpen, index }: { f: ForecastSummary; onOpen: () => void; index: number }) {
+export function ForecastCard({ f, onOpen, index, className }: { f: ForecastSummary; onOpen: () => void; index: number; className?: string }) {
   const { lang, t } = useLang();
   const hot = f.uplift >= 2;
   return (
@@ -21,7 +23,7 @@ export function ForecastCard({ f, onOpen, index }: { f: ForecastSummary; onOpen:
       transition={{ delay: 0.1 + index * 0.07, type: "spring", stiffness: 260, damping: 26 }}
       whileTap={{ scale: 0.97 }}
       onClick={onOpen}
-      className="flex w-[168px] shrink-0 snap-start flex-col rounded-[24px] bg-surface p-4 text-left hairline shadow-[var(--shadow-soft)]"
+      className={cn("flex w-[168px] shrink-0 snap-start flex-col rounded-[24px] bg-surface p-4 text-left hairline shadow-[var(--shadow-soft)]", className)}
     >
       <div className="flex items-center justify-between">
         <span className="text-[28px] leading-none">{f.emoji}</span>
@@ -40,6 +42,7 @@ export function ForecastCard({ f, onOpen, index }: { f: ForecastSummary; onOpen:
           +{f.need_cases} {t("need_cases")}
         </p>
       )}
+      <BasisChip basis={f.basis} lang={lang} className="mt-2.5 self-start" />
     </motion.button>
   );
 }
@@ -105,14 +108,23 @@ export function ForecastSheet({ category, onClose }: { category: string | null; 
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded bg-brand/25" /> p10–p90</span>
           </div>
           <div className="mt-5 rounded-2xl bg-brand-soft p-4">
-            <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-brand-ink">
-              <Sparkles className="size-3.5" /> {t("forecast_why")}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-brand-ink">
+                <Sparkles className="size-3.5" /> {t("forecast_why")}
+              </p>
+              <BasisChip basis={d.basis ?? d.reason.basis} lang={lang} />
+            </div>
             <p className="mt-1.5 text-[15px] leading-relaxed text-ink">{lang === "hi" ? d.reason.explanation_hi : d.reason.explanation_en}</p>
           </div>
           <p className="mt-4 text-[13px] text-ink-2">
             {lang === "hi" ? "सबसे व्यस्त दिन की अनुमानित बिक्री" : "Busiest day forecast"}: <b className="tabular text-ink">{inr(peak)}</b>
           </p>
+          {(d.basis ?? d.reason.basis) === "estimate" && (
+            <Link href="/m/sales" className={cn("mt-3 flex items-center justify-between rounded-2xl bg-surface-2 px-4 py-3 text-[13px] font-semibold text-ink", lang === "hi" && "lang-hi")}>
+              {lang === "hi" ? "Paytm स्टेटमेंट अपलोड करें — अनुमान आपकी बिक्री पर बनेगा" : "Upload your Paytm statement for a forecast from your sales"}
+              <span aria-hidden className="text-brand-ink">→</span>
+            </Link>
+          )}
         </div>
       )}
     </Sheet>

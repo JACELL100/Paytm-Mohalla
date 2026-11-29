@@ -19,7 +19,9 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -69,6 +71,7 @@ class Merchant(Base):
     onboarded_on: Mapped[date] = mapped_column(Date)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # seeded sandbox
 
 
 class DailySale(Base):
@@ -113,6 +116,8 @@ class Distributor(Base):
     categories: Mapped[list] = mapped_column(JSON, default=list)
     wallet_index: Mapped[int] = mapped_column(Integer, unique=True)
     wallet_address: Mapped[str] = mapped_column(String(42))
+    phone: Mapped[str | None] = mapped_column(String(20))
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Scheme(Base):
@@ -123,6 +128,7 @@ class Scheme(Base):
     slabs: Mapped[list] = mapped_column(JSON)  # [{"min_cases":20,"disc_bps":300}, ...]
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date] = mapped_column(Date)
+    case_price_paise: Mapped[int | None] = mapped_column(Integer)  # distributor's base price (null = catalogue)
 
 
 class Inventory(Base):
@@ -207,6 +213,7 @@ class Pool(Base):
     created_at: Mapped[datetime] = mapped_column(TZDateTime)
     funded_at: Mapped[datetime | None] = mapped_column(TZDateTime)
     settled_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class PoolInvite(Base):
@@ -424,3 +431,31 @@ class FlashDeal(Base):
     claims_count: Mapped[int] = mapped_column(Integer, default=0)
     expires_at: Mapped[datetime] = mapped_column(TZDateTime)
     created_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+# ------------------------------------------------------------------ web calls + reminder calls (Agent C)
+class MerchantPresence(Base):
+    """When the merchant app last polled GET /m/incoming-call (the app is open = an in-app call can ring)."""
+
+    __tablename__ = "merchant_presence"
+    merchant_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)  # no FK: written on a hot path
+    seen_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class CallReminder(Base):
+    """One automatic reminder (pool closing / delivery today / repayment tomorrow) per (kind, ref, merchant).
+    The unique constraint is the dedupe: the scheduler inserts first and only calls if the insert won."""
+
+    __tablename__ = "call_reminders"
+    __table_args__ = (UniqueConstraint("kind", "ref", "merchant_id", name="uq_call_reminders_kind_ref_merchant"),)
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(16))  # pool_closing | delivery | repayment
+    ref: Mapped[str] = mapped_column(String(80))  # pool id, or "<loan id>:<instalment date>"
+    merchant_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    channel: Mapped[str | None] = mapped_column(String(8))  # web | pstn | none (nudge only)
+    call_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+# real-data tables (sales uploads, test top-ups, Paytm webhook) live in their own module
+from . import models_data  # noqa: E402,F401

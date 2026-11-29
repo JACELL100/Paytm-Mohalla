@@ -24,6 +24,10 @@ Website ──► API (Render) ──► calls table (Supabase) ◄──── 
   outcome in `calls.outcome` (and `issues.responses` for issue calls), says goodbye and closes the socket,
   which hangs up the call.
 * The worker does **not** run the API's background jobs or the chain relayer: the hosted API owns those.
+* **In-app (web) calls** use the same agent: the merchant's browser connects to `wss://agent.jacell.tech/web`
+  (Cloudflare tunnel → `localhost:9100/web`), see "Web calls" below. The dialler never touches `channel='web'` rows.
+* **Reminder calls** (`CALL_SCHEDULER=true`): pool closing in 2 h / delivery today / repayment tomorrow, rung in
+  the app if it's open, otherwise queued as a phone call. See "Reminder calls" below.
 
 ## Start order (venue)
 
@@ -58,6 +62,54 @@ webrtcvad-wheels, websockets).
 | `CALL_QUEUE_TTL_MINUTES` | Queued longer than this → marked failed, never dialed (stale rows) |
 | `CALL_REQUIRE_AUDIO` | Don't dial while the phone says call audio isn't running (callee would hear silence) |
 | `CALL_CLOCK_SYNC_URL` | Hosted API URL; the worker copies its **demo clock** (`/demo/state`) every 15 s. **Set it at the venue** so order cards and pool deadlines match the website |
+| `WEB_CALL_SECRET` | Signs web-call tokens. **Same value on the hosted API (Render) and here** |
+| `WEB_CALL_WS_URL` | What browsers connect to (API side): `wss://agent.jacell.tech/web` |
+| `WEB_CALL_RING_SECONDS`, `WEB_CALL_TOKEN_MINUTES` | Unanswered in-app call → no_answer after 30 s; token lifetime 10 min |
+| `CALL_SCHEDULER`, `CALL_SCHEDULER_INTERVAL_SECONDS`, `CALL_SCHEDULER_MAX_PER_TICK` | Reminder calls on/off (default off), every 60 s, ≤ 5 per tick |
+
+## Web calls (browser ⇄ the same agent)
+
+No WebRTC (venue NAT): one WebSocket carrying the gateway's raw format, so `CallSession` runs unchanged
+(`app/calling/web.py` is a small subclass).
+
+```
+merchant app ──POST /m/web-call or /calls/{id}/web-accept──► API: call row (channel web) + ws_url + token
+     │ getUserMedia (echoCancellation, noiseSuppression) → AudioWorklet → 16 kHz Int16, 20 ms frames
+     └──wss://agent.jacell.tech/web──► tunnel ──► worker :9100/web ── token check ── CallSession
+                                         ◄── PCM16 16 kHz (scheduled AudioBuffers, gapless) / clear / stop
+```
+
+* `/web` refuses (with `{"type":"error"}`) a bad or expired token, a phone call's id, or a call that is already
+  live/ended; `/agent` (phone path) refuses web calls' ids.
+* The web session marks its own call `completed` at the end (no gateway/worker monitor for it) and watches the row
+  for ops' "End call". The worker's web loop (every 2 s, separate from the dialler) expires unanswered calls
+  (30 s → `no_answer`, `context.phone_fallback` if the shop allows phone calls) and synthesizes each new call's
+  opening while it rings, so the greeting plays the moment the browser joins.
+* Frontend: `frontend/src/lib/webcall/` (audio client + store), `components/webcall/` (full-screen incoming and
+  in-call screens; `GET /m/incoming-call` polled every 3 s anywhere in `/m/*`), "ऐप में बात करें" next to
+  "मुझे कॉल करें"; ops: "In-app" badge, "Call in app", "Call by phone instead" after an unanswered web call.
+  With `?mocks=1` the mock API plays a scripted conversation as captions (no audio).
+* Test without a browser: `python -m app.calling.fake_caller --create --web --purpose assist --serve --port 9111`.
+
+Measured on this laptop (Edge, fake mic, own worker on SQLite, real Groq + edge-tts): tap → first agent audio
+1.0–2.2 s (0.5 s when the opening was pre-synthesized while the app rang); end of speech → first reply audio
+3.2–3.5 s (STT 0.43–0.74 s, Groq 1.1–1.2 s, edge-tts ~1.6 s); captions appear within ~1 s (1 s polling).
+
+## Reminder calls (`CALL_SCHEDULER=true`, worker only)
+
+Every 60 s, only inside `CALL_HOURS_START`–`CALL_HOURS_END` (India time), only shops with a phone + consent:
+
+| kind | who | dedupe ref |
+|---|---|---|
+| `pool_closing` | open pool, deadline within 2 h (demo clock), not full → invited shops that haven't joined | pool id |
+| `delivery` | funded pool due for delivery today → members still waiting | pool id |
+| `repayment` | active Pool Credit loan, the day before the first and the last daily instalment | `<loan id>:<date>` |
+
+`call_reminders` has a unique `(kind, ref, merchant_id)`: the reminder row is inserted in the same transaction as
+the call, so a shop is never reminded twice. App seen in the last 2 min (`merchant_presence`) → web call; otherwise
+a phone call is queued. A nudge is always left too. A shop already on a call is retried next tick. Pool deadlines
+follow the demo clock, so set `CALL_CLOCK_SYNC_URL` at the venue. **Turning it on against the real database
+places real phone calls.**
 
 ## How a turn works (and why it's fast enough)
 

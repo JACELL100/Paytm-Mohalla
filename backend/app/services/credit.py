@@ -31,7 +31,9 @@ async def offer(session: AsyncSession, merchant: Merchant, amount_paise: int) ->
     vol = float(recent.std() / avg) if avg > 0 else 1.0
     score = await trust.stored_score(session, merchant)
     amount_paise = max(0, int(amount_paise))
-    limit = int(min(0.30 * 30 * avg, 3 * amount_paise)) if amount_paise else int(0.30 * 30 * avg)
+    if not len(recent):  # new shop, no sales history yet: purpose-bound starter limit (loan goes into escrow)
+        return _starter_offer(amount_paise, score)
+    limit =int(min(0.30 * 30 * avg, 3 * amount_paise)) if amount_paise else int(0.30 * 30 * avg)
     rate_bps = int(round(1800 + 1200 * min(max(vol, 0.0), 1.0) - (300 if score > 750 else 0)))
     interest = amount_paise * rate_bps / 10_000 * TENURE_DAYS / 365
     daily_repay = (amount_paise + interest) / TENURE_DAYS
@@ -61,6 +63,38 @@ async def offer(session: AsyncSession, merchant: Merchant, amount_paise: int) ->
             "daily_deduct_bps": daily_deduct_bps, "reason_en": reason_en, "reason_hi": reason_hi,
             "eligible": bool(eligible),
             "_decision": {"avg_inflow_paise": int(avg), "volatility": round(vol, 3), "trust_score": score}}
+
+
+STARTER_RATE_BPS = 2400
+STARTER_DEDUCT_BPS = 1000  # 10% of each day's Paytm settlement until repaid
+
+
+def _starter_offer(amount_paise: int, score: int) -> dict:
+    """Shops with no sales history: Pool Credit is purpose-bound (paid straight into the pool escrow, released to the
+    distributor only on delivery), so a small starter limit is safe without a sales record."""
+    from ..core.config import settings
+
+    limit = int(settings.starter_credit_paise)
+    eligible = 0 < amount_paise <= limit and score >= MIN_TRUST
+    rate_pct = STARTER_RATE_BPS / 100
+    if eligible:
+        reason_en = (f"New shop starter credit: up to {fmt_inr(limit)} for pool orders, paid straight into the pool "
+                     f"escrow. {rate_pct:.1f}% a year, 10% of each day's settlement for {TENURE_DAYS} days. "
+                     f"Upload your Paytm statement to get a bigger limit.")
+        reason_hi = (f"नई दुकान के लिए स्टार्टर क्रेडिट: पूल ऑर्डर के लिए {fmt_inr(limit)} तक, पैसा सीधे पूल एस्क्रो में जाता है। "
+                     f"ब्याज {rate_pct:.1f}% सालाना, {TENURE_DAYS} दिन तक रोज़ के सेटलमेंट से 10%। "
+                     f"बड़ी लिमिट के लिए अपना Paytm स्टेटमेंट अपलोड करें।")
+    else:
+        why_en = "no amount requested" if not amount_paise else (
+            "amount is above the starter limit" if amount_paise > limit else "trust score is too low")
+        why_hi = "कोई रकम नहीं बताई गई" if not amount_paise else (
+            "रकम स्टार्टर लिमिट से ज़्यादा है" if amount_paise > limit else "ट्रस्ट स्कोर कम है")
+        reason_en = f"Not eligible right now: {why_en}. Starter limit {fmt_inr(limit)}."
+        reason_hi = f"अभी क्रेडिट नहीं मिल सकता: {why_hi}। स्टार्टर लिमिट {fmt_inr(limit)}।"
+    return {"amount_paise": amount_paise, "limit_paise": limit, "rate_bps": STARTER_RATE_BPS,
+            "tenure_days": TENURE_DAYS, "daily_deduct_bps": STARTER_DEDUCT_BPS, "reason_en": reason_en,
+            "reason_hi": reason_hi, "eligible": bool(eligible),
+            "_decision": {"avg_inflow_paise": 0, "volatility": None, "trust_score": score, "basis": "starter"}}
 
 
 def public(o: dict | None) -> dict | None:

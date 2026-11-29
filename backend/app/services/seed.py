@@ -80,7 +80,7 @@ async def seed_static(session: AsyncSession, seed: int = 42) -> None:
             area_name=s["area_name"], lang=s["lang"], wallet_index=s["wallet_index"],
             wallet_address=wallets.address(s["wallet_index"]), wallet_balance_paise=s["seed_balance_paise"],
             seed_balance_paise=s["seed_balance_paise"], base_daily_paise=s["base_daily_paise"],
-            sales_stability=round(stability, 4), onboarded_on=s["onboarded_on"], is_demo=s["is_demo"],
+            sales_stability=round(stability, 4), onboarded_on=s["onboarded_on"], is_demo=s["is_demo"], is_simulated=True,
             created_at=datetime.combine(s["onboarded_on"], datetime.min.time(), clock.IST)))
     await session.execute(insert(Merchant), merchants)
     mid = {s["shop_no"]: sid("merchant", s["shop_no"]) for s in w.shops}
@@ -103,7 +103,8 @@ async def seed_static(session: AsyncSession, seed: int = 42) -> None:
     await session.execute(insert(Sku), skus)
     await session.execute(insert(Distributor), [dict(
         id=sid("distributor", d["key"]), key=d["key"], name=d["name"], coverage_h3=d["coverage_h3"],
-        categories=d["categories"], wallet_index=d["wallet_index"], wallet_address=wallets.address(d["wallet_index"]))
+        categories=d["categories"], wallet_index=d["wallet_index"], wallet_address=wallets.address(d["wallet_index"]),
+        is_simulated=True)
         for d in w.distributors])
     await session.execute(insert(Scheme), [dict(
         id=sid("scheme", f"{s['distributor_key']}:{s['sku_code']}:{s['valid_from']}"),

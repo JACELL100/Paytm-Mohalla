@@ -11,11 +11,13 @@ from ..core.auth import CurrentUser, distributor_or_ops
 from ..core.db import get_session
 from ..models import Delivery, Pool, PoolCommitment
 from ..services import cache, pools, qr
+from ..services.live import real_pools
 
 router = APIRouter(prefix="/d", tags=["distributor"])
 
 
 def _scope(q, user: CurrentUser):
+    q = q.where(real_pools())  # live mode: no sandbox pools
     if user.role == "distributor" and user.distributor:
         return q.where(Pool.distributor_id == user.distributor.id)
     return q
@@ -61,7 +63,7 @@ async def delivery_qr(pool_id: str, merchant_id: str, user: CurrentUser = Depend
                       session: AsyncSession = Depends(get_session)):
     pid, mid = _uuid(pool_id), _uuid(merchant_id)
     row = (await session.execute(select(Pool.distributor_id, Delivery).outerjoin(
-        Delivery, (Delivery.pool_id == Pool.id) & (Delivery.merchant_id == mid)).where(Pool.id == pid))).first() \
+        Delivery, (Delivery.pool_id == Pool.id) & (Delivery.merchant_id == mid)).where(Pool.id == pid, real_pools()))).first() \
         if pid and mid else None
     if row is None:
         raise HTTPException(404, "Pool not found")

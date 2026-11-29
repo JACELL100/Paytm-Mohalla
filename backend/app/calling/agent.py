@@ -206,6 +206,9 @@ class CallSession:
             log.warning("call %s is %s: hanging up", self.call_id, call.status if call else "unknown")
             await self._close()
             return False
+        if not await self._admit(start, call):
+            await self._close()
+            return False
         self.lang = call.lang if call.lang in ("hi", "en") else "hi"
         self.brain = self.brain_factory(call, merchant, on_outcome=self._on_outcome, on_action=self._on_action)
         log.info("call %s answered (%s, %s, gateway %s)", self.call_id, call.purpose, self.lang, start.get("callId"))
@@ -219,6 +222,16 @@ class CallSession:
         if merchant is not None and call.purpose in ("pool_closing", "assist"):
             self.tasks.append(asyncio.create_task(self._prefetch_pools()))
         return True
+
+    async def _admit(self, start: dict, call) -> bool:
+        """Phone path: the gateway (on this laptop) is trusted, but never for an in-app call's id."""
+        if call.channel == "web":
+            log.warning("call %s is an in-app call: refusing it on the phone path", self.call_id)
+            return False
+        return True
+
+    def _final_writes(self) -> None:
+        """Extra DB writes queued at the end of the session (the phone worker finalises phone calls itself)."""
 
     async def _prefetch_lines(self, purpose: str) -> None:
         """Synthesize canned lines (goodbyes, 'are you there?') once the opening is ready, not before it."""
@@ -399,6 +412,7 @@ class CallSession:
             self.db(lambda: store.merge_outcome(cid, choice=b.choice, note=b.note, summary=summary,
                                                 actions=list(b.action_log)))
             log.info("call %s finished: %s", cid, summary)
+        self._final_writes()
         self.db_q.put_nowait(None)
         try:
             await asyncio.wait_for(writer, timeout=15)
@@ -409,6 +423,11 @@ class CallSession:
 # ------------------------------------------------------------------ server
 async def handler(ws) -> None:
     path = (getattr(getattr(ws, "request", None), "path", "") or "").split("?")[0].rstrip("/")
+    if path == "/web":  # browser in-app call (public via the tunnel; token-checked)
+        from .web import WebCallSession
+
+        await WebCallSession(ws).run()
+        return
     if path != "/agent":
         await ws.close(1008, "unknown path")
         return
@@ -419,9 +438,10 @@ async def serve(host: str | None = None, port: int | None = None):
     """Start the agent server (returns the websockets Server; `async with` or .close() it)."""
     from websockets.asyncio.server import serve as ws_serve
 
-    host, port = host or settings.call_agent_host, port or settings.call_agent_port
+    host = host or settings.call_agent_host
+    port = settings.call_agent_port if port is None else port  # 0 = any free port (tests)
     clients.prepare()
     server = await ws_serve(handler, host, port, compression=None, max_size=2 ** 22, ping_interval=20,
                             ping_timeout=30)
-    log.info("agent listening on ws://%s:%d/agent", host, port)
+    log.info("agent listening on ws://%s:%d/agent (phone) and /web (in-app calls)", host, port)
     return server

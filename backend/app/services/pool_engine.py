@@ -21,6 +21,7 @@ from ..core import clock
 from ..core.config import settings
 from ..models import CategoryMix, Distributor, Forecast, Inventory, Merchant, Pool, PoolInvite, Scheme, Sku
 from . import forecasts, nudges, pools
+from .live import live, real_distributors, real_merchants
 from .forecasts import sku_ml
 from ml import forecast_simple as fs  # noqa: E402
 
@@ -31,11 +32,18 @@ MAX_NEW_POOLS = 4  # per run, best candidates first (keeps the demo readable)
 
 
 async def run(session: AsyncSession) -> list[Pool]:
+    """Live mode (DEMO_MODE=false): only real shops and real distributors' schemes; shops without a scanned bill
+    use their shop type's typical mix; every stocking shop counts for at least 1 case, and if no slab is reachable
+    by the expected demand the lowest slab is used (few real shops in a pilot)."""
     today, now = clock.today(), clock.now()
-    schemes = (await session.execute(select(Scheme).where(Scheme.valid_from <= today, Scheme.valid_to >= today))).scalars().all()
+    is_live = live()
+    min_shops = settings.min_pool_shops
+    schemes = (await session.execute(
+        select(Scheme).join(Distributor, Distributor.id == Scheme.distributor_id)
+        .where(Scheme.valid_from <= today, Scheme.valid_to >= today, real_distributors()))).scalars().all()
     if not schemes:
         return []
-    merchants = (await session.execute(select(Merchant))).scalars().all()
+    merchants = (await session.execute(select(Merchant).where(real_merchants()))).scalars().all()
     mixes: dict = defaultdict(dict)
     for r in (await session.execute(select(CategoryMix))).scalars():
         mixes[r.merchant_id][r.category] = r.share
@@ -57,7 +65,11 @@ async def run(session: AsyncSession) -> list[Pool]:
                  (await session.execute(select(Inventory).where(Inventory.sku_id == sku.id))).scalars()}
         clusters: dict[str, list[tuple[Merchant, dict]]] = defaultdict(list)
         for m in merchants:
-            if m.h3_r7 not in cover or mixes[m.id].get(sku.category, 0) < MIN_SHARE:
+            if m.h3_r7 not in cover:
+                continue
+            if is_live and not mixes[m.id]:
+                mixes[m.id] = dict(await forecasts.category_mix(session, m.id))
+            if mixes[m.id].get(sku.category, 0) < MIN_SHARE:
                 continue
             f = fc.get((m.id, sku.category))
             if f is None:  # e.g. after time travel: compute this week's forecast now
@@ -68,12 +80,14 @@ async def run(session: AsyncSession) -> list[Pool]:
                     continue
             st = stock.get(m.id, 0)
             n = fs.need_cases({"p50": f.p50, "p90": f.p90}, sku_ml(sku), st)
+            if is_live:
+                n = {**n, "need_cases": max(1, int(n["need_cases"]))}
             if n["need_cases"] >= 1:
                 clusters[m.h3_r7].append((m, {"need_cases": n["need_cases"], "stock_units": st,
                                                "uplift": round(f.uplift, 2), "event": (f.reason or {}).get("event") or "",
                                                "event_hi": (f.reason or {}).get("event_hi")}))
         for cell, members in clusters.items():
-            if (sku.id, cell) in busy or len(members) < MIN_SHOPS:
+            if (sku.id, cell) in busy or len(members) < min_shops:
                 continue
             expected = sum(x["need_cases"] for _, x in members) * JOIN_RATE
             slabs = sorted(sch.slabs, key=lambda s: s["min_cases"])
@@ -81,6 +95,8 @@ async def run(session: AsyncSession) -> list[Pool]:
             for s in slabs:
                 if s["min_cases"] <= expected:
                     slab = s
+            if not slab and is_live and slabs:
+                slab = slabs[0]
             if not slab:
                 continue
             has_demo = any(m.is_demo for m, _ in members)

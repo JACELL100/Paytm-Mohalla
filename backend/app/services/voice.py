@@ -108,7 +108,16 @@ async def rule_turn(session: AsyncSession, m: Merchant, text: str, lang: str) ->
     out = {"pending_actions": [], "confirm_action_id": None}
     name, name_en = nudges.first_name(m), nudges.first_name_en(m)
 
-    if it.kind == "confirm" and pending:
+    if it.kind == "record_sales":
+        from datetime import timedelta
+
+        from . import sales
+
+        day = clock.today() - timedelta(days=it.day_offset)
+        r = await sales.record_entry(session, m, it.amount_paise, day, source="voice")
+        out["recorded_sales"] = {k: r[k] for k in ("day", "amount_paise", "basis")}
+        reply = sales.entry_reply(r, lang)
+    elif it.kind == "confirm" and pending:
         a = pending[0]
         out["pending_actions"] = [a]
         out["confirm_action_id"] = str(a.id)
@@ -263,6 +272,14 @@ TOOLS = [
                                       "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "get_savings_summary", "description": "Money saved through pools so far",
                                       "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "record_sales",
+                                      "description": "Record the shop's TOTAL sales for a day when the shopkeeper tells "
+                                                     "you (e.g. 'aaj 4200 ki bikri hui', 'kal 3500 ka sale'). Amount in "
+                                                     "paise (rupees x 100). day: today | yesterday | day_before | "
+                                                     "YYYY-MM-DD. Not for questions about future sales.",
+                                      "parameters": {"type": "object", "properties": {
+                                          "amount_paise": {"type": "integer"}, "day": {"type": "string"}},
+                                          "required": ["amount_paise"]}}},
 ]
 
 
@@ -308,6 +325,16 @@ async def _exec_tool(session: AsyncSession, m: Merchant, name: str, args: dict, 
         return {k: t[k] for k in ("score", "band", "components")}
     if name == "get_savings_summary":
         return await pools.savings_summary(session, m)
+    if name == "record_sales":
+        from . import sales
+
+        try:
+            day = sales.parse_day(args.get("day"))
+            r = await sales.record_entry(session, m, int(args.get("amount_paise") or 0), day, source="voice")
+        except ValueError as e:
+            return {"error": str(e)}
+        state["recorded_sales"] = {k: r[k] for k in ("day", "amount_paise", "basis")}
+        return {k: r[k] for k in ("day", "amount_paise", "basis", "days_of_sales", "days_needed")}
     return {"error": f"unknown tool {name}"}
 
 
@@ -330,6 +357,7 @@ async def llm_turn(session: AsyncSession, m: Merchant, text: str, lang: str) -> 
         "order is placed. If the shopkeeper wants to pay later (baad mein, udhaar, credit) set use_credit=true. "
         "If they say yes/haan to a card that is already open, call confirm_pending_action and say you are "
         "confirming it now. "
+        "If they tell you a day's sales (aaj/kal X ki bikri), call record_sales. "
         "If they ask to join without a pool, pick the pool they are invited to. Context: " + json.dumps(ctx, ensure_ascii=False))
     messages: list[dict] = [{"role": "system", "content": system}, {"role": "user", "content": text}]
     for _ in range(5):
@@ -343,7 +371,7 @@ async def llm_turn(session: AsyncSession, m: Merchant, text: str, lang: str) -> 
                 raise RuntimeError("empty LLM reply")
             acts = list(state["actions"].values())
             return {"reply_text": reply, "pending_actions": [a for a in acts if a.status == "pending"],
-                    "confirm_action_id": state["confirm"]}
+                    "confirm_action_id": state["confirm"], "recorded_sales": state.get("recorded_sales")}
         messages.append({"role": "assistant", "content": msg.content or "",
                          "tool_calls": [{"id": tc.id, "type": "function",
                                          "function": {"name": tc.function.name, "arguments": tc.function.arguments}}
@@ -396,4 +424,5 @@ async def turn(session: AsyncSession, m: Merchant, text: str | None, audio: byte
     await session.commit()
     return {"transcript": transcript, "reply_text": result["reply_text"], "reply_lang": lang,
             "reply_audio_url": None, "pending_actions": [actions.action_dict(a) for a in acts],
-            "suggestions": suggestions(lang, bool(acts)), "confirm_action_id": result.get("confirm_action_id")}
+            "suggestions": suggestions(lang, bool(acts)), "confirm_action_id": result.get("confirm_action_id"),
+            "recorded_sales": result.get("recorded_sales")}

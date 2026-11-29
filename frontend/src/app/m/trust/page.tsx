@@ -6,9 +6,10 @@ import { useMemo } from "react";
 import { api } from "@/lib/api";
 import { useQuery } from "@/lib/query";
 import { useLang } from "@/lib/i18n";
-import { fmtDay, shortHash } from "@/lib/format";
+import { cn, fmtDay, shortHash } from "@/lib/format";
 import { MHeader } from "@/components/merchant/MHeader";
 import { NumberTicker, Skeleton } from "@/components/ui/primitives";
+import { useMerchantLayout } from "@/lib/merchant-view";
 import type { TrustResponse } from "@/lib/types";
 
 function Gauge({ score }: { score: number }) {
@@ -79,6 +80,7 @@ function Spark({ data }: { data: { date: string; score: number }[] }) {
 
 export default function TrustPage() {
   const { lang, t } = useLang();
+  const desktop = useMerchantLayout() === "desktop";
   const q = useQuery<TrustResponse>("m:trust", api.trustMe, { interval: 8000 });
   const d = q.data;
   const comps = useMemo(
@@ -94,10 +96,24 @@ export default function TrustPage() {
     [d, t],
   );
 
+  const history = d && (
+    <section className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("history")}</h2>
+        {d.history.length > 1 && (
+          <span className="tabular text-[13px] font-semibold text-ok">+{d.score - d.history[Math.max(0, d.history.length - 14)].score}</span>
+        )}
+      </div>
+      <div className="mt-4">
+        <Spark data={d.history} />
+      </div>
+    </section>
+  );
+
   return (
     <div>
       <MHeader title={t("trust_score")} subtitle="Trade Trust Score" />
-      <div className="space-y-4 px-4">
+      <div className={desktop ? "grid items-start gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "space-y-4 px-4"}>
         {!d ? (
           <>
             <Skeleton className="h-60 rounded-[30px]" />
@@ -105,97 +121,106 @@ export default function TrustPage() {
           </>
         ) : (
           <>
-            <section className="rounded-[30px] bg-surface px-5 pb-5 pt-6 hairline shadow-[var(--shadow-soft)]">
-              <Gauge score={d.score} />
-              <div className="-mt-1 flex justify-center">
-                <span className="rounded-full bg-ok-soft px-3 py-1 text-[13px] font-semibold text-ok">{d.band}</span>
-              </div>
-              <p className="mx-auto mt-4 max-w-[300px] text-center text-[13px] leading-relaxed text-ink-2">{t("trust_explain")}</p>
-            </section>
+            {/* desktop: score + history on the left, breakdown + attestations on the right */}
+            <Col desktop={desktop} className="lg:sticky lg:top-24">
+              <section className="rounded-[30px] bg-surface px-5 pb-5 pt-6 hairline shadow-[var(--shadow-soft)]">
+                <Gauge score={d.score} />
+                <div className="-mt-1 flex justify-center">
+                  <span className="rounded-full bg-ok-soft px-3 py-1 text-[13px] font-semibold text-ok">{d.band}</span>
+                </div>
+                <p className="mx-auto mt-4 max-w-[300px] text-center text-[13px] leading-relaxed text-ink-2">{t("trust_explain")}</p>
+              </section>
+              {desktop && history}
+            </Col>
 
-            <section className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("components")}</h2>
-              <ul className="mt-3 space-y-4">
-                {comps.map((c, i) => (
-                  <li key={c.k}>
-                    <div className="flex items-baseline justify-between text-[14px]">
-                      <span className="text-ink">
-                        {c.k} <span className="text-[11.5px] text-ink-3">· {c.w}</span>
-                      </span>
-                      <span className="tabular font-semibold text-ink">{c.label}</span>
-                    </div>
-                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3">
-                      <motion.div
-                        className="h-full w-full rounded-full bg-[linear-gradient(90deg,#22C6FF,#12A150)]"
-                        initial={{ x: "-100%" }}
-                        animate={{ x: `${(c.v - 1) * 100}%` }}
-                        transition={{ delay: 0.2 + i * 0.08, type: "spring", stiffness: 90, damping: 18 }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("history")}</h2>
-                {d.history.length > 1 && (
-                  <span className="tabular text-[13px] font-semibold text-ok">+{d.score - d.history[Math.max(0, d.history.length - 14)].score}</span>
-                )}
-              </div>
-              <div className="mt-4">
-                <Spark data={d.history} />
-              </div>
-            </section>
-
-            <section className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("attestations")}</h2>
-              <ul className="mt-2">
-                {d.attestations.map((a, i) => {
-                  const label = /deliver/i.test(a.kind)
-                    ? lang === "hi" ? "समय पर delivery" : "On-time delivery"
-                    : /commit/i.test(a.kind)
-                      ? lang === "hi" ? "वादा निभाया" : "Commitment honoured"
-                      : a.kind;
-                  const body = (
-                    <>
-                      <span className="grid size-9 place-items-center rounded-xl bg-ok-soft text-ok">
-                        <ShieldCheck className="size-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-medium text-ink">{label}</span>
-                        <span className="block truncate font-mono text-[11.5px] text-ink-3">
-                          {fmtDay(a.created_at)} · {a.url ? shortHash(a.url.split("/").pop(), 10) : `pool ${a.pool_id.slice(0, 8)}`}
+            <Col desktop={desktop}>
+              <section className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
+                <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("components")}</h2>
+                <ul className="mt-3 space-y-4">
+                  {comps.map((c, i) => (
+                    <li key={c.k}>
+                      <div className="flex items-baseline justify-between text-[14px]">
+                        <span className="text-ink">
+                          {c.k} <span className="text-[11.5px] text-ink-3">· {c.w}</span>
                         </span>
-                      </span>
-                      {a.url ? (
-                        <>
-                          <span className="text-[12px] font-medium text-ink-2">EASScan</span>
-                          <ExternalLink className="size-3.5 text-ink-3" />
-                        </>
-                      ) : (
-                        <span className="text-[11.5px] text-ink-3">{lang === "hi" ? "रिकॉर्डेड" : "Recorded"}</span>
-                      )}
-                    </>
-                  );
-                  return (
-                    <motion.li key={`${a.pool_id}-${a.kind}-${i}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.05 }} className="border-b border-line last:border-0">
-                      {a.url ? (
-                        <a href={a.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 py-3">
-                          {body}
-                        </a>
-                      ) : (
-                        <div className="flex items-center gap-3 py-3">{body}</div>
-                      )}
-                    </motion.li>
-                  );
-                })}
-              </ul>
-            </section>
+                        <span className="tabular font-semibold text-ink">{c.label}</span>
+                      </div>
+                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3">
+                        <motion.div
+                          className="h-full w-full rounded-full bg-[linear-gradient(90deg,#22C6FF,#12A150)]"
+                          initial={{ x: "-100%" }}
+                          animate={{ x: `${(c.v - 1) * 100}%` }}
+                          transition={{ delay: 0.2 + i * 0.08, type: "spring", stiffness: 90, damping: 18 }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {!desktop && history}
+
+              <section className="rounded-[26px] bg-surface p-5 hairline shadow-[var(--shadow-soft)]">
+                <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-3">{t("attestations")}</h2>
+                {d.attestations.length === 0 && (
+                  <p className="mt-2 text-[13px] leading-relaxed text-ink-3">
+                    {lang === "hi"
+                      ? "अभी कोई सबूत नहीं — आपकी पहली pool delivery के बाद यहाँ on-chain attestation दिखेगा और score बढ़ेगा।"
+                      : "Nothing yet — after your first pool delivery an on-chain attestation appears here and your score grows."}
+                  </p>
+                )}
+                <ul className="mt-2">
+                  {d.attestations.map((a, i) => {
+                    const label = /deliver/i.test(a.kind)
+                      ? lang === "hi" ? "समय पर delivery" : "On-time delivery"
+                      : /commit/i.test(a.kind)
+                        ? lang === "hi" ? "वादा निभाया" : "Commitment honoured"
+                        : a.kind;
+                    const body = (
+                      <>
+                        <span className="grid size-9 place-items-center rounded-xl bg-ok-soft text-ok">
+                          <ShieldCheck className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] font-medium text-ink">{label}</span>
+                          <span className="block truncate font-mono text-[11.5px] text-ink-3">
+                            {fmtDay(a.created_at)} · {a.url ? shortHash(a.url.split("/").pop(), 10) : `pool ${a.pool_id.slice(0, 8)}`}
+                          </span>
+                        </span>
+                        {a.url ? (
+                          <>
+                            <span className="text-[12px] font-medium text-ink-2">EASScan</span>
+                            <ExternalLink className="size-3.5 text-ink-3" />
+                          </>
+                        ) : (
+                          <span className="text-[11.5px] text-ink-3">{lang === "hi" ? "रिकॉर्डेड" : "Recorded"}</span>
+                        )}
+                      </>
+                    );
+                    return (
+                      <motion.li key={`${a.pool_id}-${a.kind}-${i}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.05 }} className="border-b border-line last:border-0">
+                        {a.url ? (
+                          <a href={a.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 py-3">
+                            {body}
+                          </a>
+                        ) : (
+                          <div className="flex items-center gap-3 py-3">{body}</div>
+                        )}
+                      </motion.li>
+                    );
+                  })}
+                </ul>
+              </section>
+            </Col>
           </>
         )}
       </div>
     </div>
   );
+}
+
+/** Desktop: a stacked column of cards. Phone: no wrapper (cards stay direct children of the page's space-y list). */
+function Col({ desktop, className, children }: { desktop: boolean; className?: string; children: React.ReactNode }) {
+  if (!desktop) return <>{children}</>;
+  return <div className={cn("space-y-6", className)}>{children}</div>;
 }

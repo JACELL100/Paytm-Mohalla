@@ -54,3 +54,4 @@ Thumbs.db
 # local tool settings
 .claude/
 calling/openline/
+calling/logs/

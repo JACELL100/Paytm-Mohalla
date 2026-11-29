@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Check, PhoneOutgoing, Search, ShieldCheck, Store, Hash } from "lucide-react";
+import { AudioLines, Check, PhoneOutgoing, Search, ShieldCheck, Store, Hash } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Sheet";
@@ -56,6 +56,7 @@ function Body({ prefill, onClose, onPlaced }: { prefill: PlaceCallPrefill; onClo
   const [purpose, setPurpose] = useState<CallPurpose>(prefill.purpose ?? "test");
   const [langPick, setLang] = useState<Lang | null>(null);
   const [busy, setBusy] = useState(false);
+  const [webBusy, setWebBusy] = useState(false);
 
   const list = useMemo(() => {
     const all = contacts.data ?? [];
@@ -86,6 +87,23 @@ function Body({ prefill, onClose, onPlaced }: { prefill: PlaceCallPrefill; onClo
       toast("Couldn't place the call", { tone: "error", body: errorMessage(e) });
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Ring the shop's Mohalla app instead of their phone (works while they have the app open). */
+  const ringApp = async () => {
+    if (!picked) return;
+    setWebBusy(true);
+    try {
+      const c = await api.placeCall({ purpose, merchant_id: picked.merchant.id, lang, context: prefill.context, channel: "web" });
+      toast(`Ringing ${c.merchant?.name ?? "the shop"}'s app`, { tone: "success", body: "Unanswered after 30 s → no answer; then you can try their phone." });
+      void invalidate("ops:calls");
+      onPlaced(c);
+      onClose();
+    } catch (e) {
+      toast("Couldn't ring the app", { tone: "error", body: errorMessage(e) });
+    } finally {
+      setWebBusy(false);
     }
   };
 
@@ -216,7 +234,12 @@ function Body({ prefill, onClose, onPlaced }: { prefill: PlaceCallPrefill; onClo
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="primary" disabled={!ready} loading={busy} onClick={() => void submit()}>
+        {mode === "shop" && (
+          <Button variant="outline" disabled={!picked || busy} loading={webBusy} onClick={() => void ringApp()}>
+            {!webBusy && <AudioLines className="size-4" />} Call in app
+          </Button>
+        )}
+        <Button variant="primary" disabled={!ready || webBusy} loading={busy} onClick={() => void submit()}>
           {!busy && <PhoneOutgoing className="size-4" />} Call now
         </Button>
       </div>

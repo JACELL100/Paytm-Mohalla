@@ -14,6 +14,7 @@ import { api, errorMessage } from "@/lib/api";
 import { cn, relTime } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
 import { formatIndian, indianDigits, isValidIndianMobile, toE164 } from "@/lib/phone";
+import { CallSaathiButton } from "@/components/webcall/CallSaathiButton";
 import { invalidate, setQueryData, useQuery } from "@/lib/query";
 import type { Call, Contact, IssueKind, Lang } from "@/lib/types";
 
@@ -43,7 +44,7 @@ const T = {
   transcript: { hi: "बातचीत देखें", en: "View transcript" },
   hang_up: { hi: "काटें", en: "Hang up" },
   talk_on_phone: { hi: "साथी से फ़ोन पर बात करें", en: "Talk to Saathi on the phone" },
-  talk_on_phone_sub: { hi: "एक टैप — साथी आपको अभी कॉल करेगी", en: "One tap — Saathi calls you right now" },
+  talk_on_phone_sub: { hi: "फ़ोन पर कॉल लें, या ऐप में ही बात करें", en: "Get a phone call, or talk right here in the app" },
 } satisfies Record<string, { hi: string; en: string }>;
 
 /** What the merchant's own screen says while their phone is being called. */
@@ -56,6 +57,14 @@ const LIVE_LINE: Record<Call["status"], { hi: string; en: string }> = {
   no_answer: { hi: "आपने फ़ोन नहीं उठाया", en: "You didn't pick up" },
   failed: { hi: "कॉल नहीं लग पाई", en: "The call didn't go through" },
   cancelled: { hi: "कॉल रद्द हुई", en: "Call cancelled" },
+};
+
+/** Same, for an in-app (web) call. */
+const WEB_LINE: Partial<Record<Call["status"], { hi: string; en: string }>> = {
+  dialing: { hi: "ऐप में साथी से जुड़ रहे हैं…", en: "Connecting in the app…" },
+  ringing: { hi: "ऐप में साथी कॉल कर रही है", en: "Saathi is calling you in the app" },
+  no_answer: { hi: "ऐप कॉल नहीं उठाई", en: "In-app call not answered" },
+  failed: { hi: "ऐप कॉल नहीं जुड़ पाई", en: "The in-app call didn't connect" },
 };
 
 export function useMerchantCalls() {
@@ -320,6 +329,7 @@ export function CallMeRow() {
           <span className="block truncate text-[12px] text-ink-3">AI · हिंदी / English</span>
         </span>
       </Link>
+      <CallSaathiButton variant="pill" />
       <CallMeButton />
     </div>
   );
@@ -407,7 +417,7 @@ function LiveCallInner({ seed, onDismiss }: { seed: Call; onDismiss: () => void 
               transition={{ duration: 0.22 }}
               className={cn("truncate text-[16.5px] font-semibold tracking-[-0.015em] text-ink", lang === "hi" && "lang-hi")}
             >
-              {LIVE_LINE[c.status][lang]}
+              {((c.channel === "web" && WEB_LINE[c.status]) || LIVE_LINE[c.status])[lang]}
             </motion.p>
           </AnimatePresence>
         </div>

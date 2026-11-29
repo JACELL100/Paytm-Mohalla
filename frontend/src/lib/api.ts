@@ -13,6 +13,8 @@ import type {
   IssueKind,
   IssueReportResponse,
   PlaceCallBody,
+  IncomingCall,
+  WebCallSession,
   ConfirmResponse,
   DemoClockResponse,
   DemoResetResponse,
@@ -200,7 +202,16 @@ export const api = {
   // telegram notifications
   telegramStatus: () => get<TelegramStatus>("/telegram/status"),
   telegramTest: (message?: string) => post<{ ok: boolean; sent: number; reason?: string }>("/telegram/test", message ? { message } : {}),
+
+  // in-app (web) calls: audio goes browser <-> call worker over WebSocket (src/lib/webcall)
+  webCall: () => post<WebCallSession>("/m/web-call"),
+  incomingCall: () => get<IncomingCall>("/m/incoming-call"),
+  webAccept: (id: string) => post<WebCallSession>(`/calls/${enc(id)}/web-accept`),
+  webDecline: (id: string) => post<Call>(`/calls/${enc(id)}/web-decline`),
 };
+
+/** Low-level request helper (used by lib/live.ts). */
+export { request as apiRequest };
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.detail;

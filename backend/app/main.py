@@ -11,7 +11,7 @@ from .core.config import ANVIL_MNEMONIC, API_DIR, settings
 from .core.db import engine, ensure_loop_compatible
 from .jobs import scheduler
 from .models import FlashDeal, TelegramSubscription
-from .routers import calls, demo, distributor, me, merchant, ops, public, telegram
+from .routers import calls, demo, distributor, me, merchant, ops, public, telegram, web_calls
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -56,5 +56,14 @@ static_dir = API_DIR / "static"
 static_dir.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-for r in (public.router, me.router, merchant.router, distributor.router, ops.router, demo.router, calls.router, telegram.router):
+for r in (public.router, me.router, merchant.router, distributor.router, ops.router, demo.router, calls.router,
+          telegram.router, web_calls.router):
     app.include_router(r)
+
+from .routers import data as data_router  # noqa: E402  (real data: statements, bills, top-up, Paytm webhook)
+
+app.include_router(data_router.router)
+
+from .routers import live as live_router  # noqa: E402  (live mode: onboarding, geo, schemes, start a pool)
+
+app.include_router(live_router.router)

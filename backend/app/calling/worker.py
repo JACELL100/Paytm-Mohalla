@@ -48,6 +48,7 @@ class Worker:
         self._last_sync = 0.0
         self._last_housekeeping = -1e9
         self.housekeeping_s = 30.0
+        self._web_prefetched: set[uuid.UUID] = set()
 
     # ---------------------------------------------------------------- loops
     async def run(self) -> None:
@@ -55,7 +56,45 @@ class Worker:
             await self.recover()
         except Exception as e:  # noqa: BLE001
             log.warning("recovery skipped: %s", e)
-        await asyncio.gather(self._claim_loop(), self._heartbeat_loop())
+        loops = [self._claim_loop(), self._heartbeat_loop(), self._web_loop()]
+        if settings.call_scheduler:
+            from .reminders import Scheduler
+
+            log.info("reminder scheduler on (every %.0f s)", settings.call_scheduler_interval_seconds)
+            loops.append(Scheduler().run())
+        await asyncio.gather(*loops)
+
+    async def _web_loop(self) -> None:
+        """In-app calls (separate from the claim loop, which is busy for the length of a phone call):
+        expire unanswered ones and synthesize each new call's opening while the app rings."""
+        while True:
+            try:
+                await self.web_tick()
+            except Exception as e:  # noqa: BLE001
+                log.warning("web loop: %s: %s", type(e).__name__, str(e)[:200])
+            await asyncio.sleep(self.poll_s)
+
+    async def web_tick(self) -> int:
+        from ..services import web_calls
+
+        seen = self._web_prefetched
+        cutoff = utcnow() - timedelta(minutes=2)
+
+        async def go(s):
+            await web_calls.expire_web_calls(s)
+            q = select(Call).where(Call.channel == "web", Call.status.in_(("ringing", "dialing")),
+                                   Call.created_at > cutoff)
+            return list((await s.execute(q)).scalars().all())
+
+        fresh = [c for c in await store.run(go, what="web calls") if c.id not in seen]
+        for c in fresh:
+            seen.add(c.id)
+            if self.prefetch:
+                call, m = await store.load_call(c.id)
+                audio.prefetch_text(opening_for(call, m), lang=call.lang)
+        if len(seen) > 500:
+            seen.clear()
+        return len(fresh)
 
     async def _claim_loop(self) -> None:
         while True:
@@ -133,7 +172,9 @@ class Worker:
         now = utcnow()
 
         async def go(s):
-            q = (select(Call).where(Call.status == "queued", or_(Call.not_before.is_(None), Call.not_before <= now))
+            # channel='web' calls ring the merchant's app; they must never be dialled on the phone
+            q = (select(Call).where(Call.status == "queued", Call.channel != "web",
+                                    or_(Call.not_before.is_(None), Call.not_before <= now))
                  .order_by(Call.created_at).limit(1))
             return (await s.execute(q)).scalars().first()
 

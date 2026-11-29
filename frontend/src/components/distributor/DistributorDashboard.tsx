@@ -1,15 +1,17 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, ChevronDown, Clock3, IndianRupee, LogOut, PackageOpen, QrCode, Timer, Truck, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, ChevronDown, Clock3, IndianRupee, LogOut, PackageOpen, QrCode, Sparkles, Timer, Truck, type LucideIcon } from "lucide-react";
 import { RoleGate, useMe } from "@/components/RoleGate";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { Badge, NumberTicker, Skeleton } from "@/components/ui/primitives";
 import { TelegramAlertCard } from "@/components/ui/TelegramAlertCard";
 import { Toaster } from "@/components/ui/Toaster";
+import { SimulationBadge } from "@/components/ui/SimulationBadge";
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/auth";
 import { cn, fmtDemoTime, inr, inrCompact, pct } from "@/lib/format";
@@ -23,18 +25,35 @@ import { QrModal, type QrTarget } from "./QrModal";
 
 const DEMO_SHOP = /^Ramesh General Store$/i;
 
-function Header() {
+export function Header() {
   const me = useMe();
   const router = useRouter();
+  const pathname = usePathname();
+  const tabs = [
+    { href: "/d", label: "Orders" },
+    { href: "/d/schemes", label: "Schemes & pools" },
+  ];
   return (
     <header className="glass sticky top-0 z-[60] border-b border-line">
-      <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-6">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-3 px-6">
+        <div className="flex min-w-0 items-center gap-3">
           <Logo size={28} paytmPrefix />
-          <span className="h-5 w-px bg-line-strong" />
-          <span className="text-[14px] font-medium text-ink">{me?.distributor?.name ?? me?.profile.display_name}</span>
-          <Badge tone="brand">Distributor</Badge>
+          <span className="hidden h-5 w-px bg-line-strong sm:block" />
+          <span className="hidden truncate text-[14px] font-medium text-ink sm:inline">{me?.distributor?.name ?? me?.profile.display_name}</span>
+          <Badge tone="brand" className="hidden md:inline-flex">Distributor</Badge>
+          <SimulationBadge />
         </div>
+        <nav className="relative flex items-center gap-1 rounded-full bg-surface-2 p-1 text-[13px] font-medium" aria-label="Distributor sections">
+          {tabs.map((t) => {
+            const on = t.href === "/d" ? pathname === "/d" : pathname.startsWith(t.href);
+            return (
+              <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={cn("relative z-10 rounded-full px-3.5 py-1.5 transition-colors", on ? "text-ink" : "text-ink-3 hover:text-ink-2")}>
+                {on && <motion.span layoutId="d-tab" className="absolute inset-0 -z-10 rounded-full bg-surface shadow-[var(--shadow-soft)]" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                {t.label}
+              </Link>
+            );
+          })}
+        </nav>
         <Button
           variant="ghost"
           size="sm"
@@ -273,6 +292,14 @@ function Dashboard() {
             </span>
             <p className="mt-4 text-[16px] font-semibold text-ink">No funded orders yet</p>
             <p className="mt-1 max-w-sm text-[13.5px] text-ink-2">Orders appear here when a pool is funded — the money is locked in escrow before you ship a single case.</p>
+            {settled.length === 0 && (
+              <Link
+                href="/d/schemes"
+                className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-navy px-4 text-[14px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(0,46,110,0.6)] transition hover:bg-navy-2 dark:bg-brand dark:text-[#00142e]"
+              >
+                <Sparkles className="size-4" /> Create a scheme &amp; start a pool
+              </Link>
+            )}
             <p className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] text-ink-3">
               <Clock3 className="size-3.5" /> Checking every few seconds
             </p>
@@ -322,7 +349,7 @@ function Dashboard() {
   );
 }
 
-function DashSkeleton() {
+export function DashSkeleton() {
   return (
     <div className="mx-auto max-w-[1240px] px-6 pt-10">
       <Skeleton className="h-9 w-72" />
