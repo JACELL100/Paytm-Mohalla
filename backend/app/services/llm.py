@@ -34,11 +34,14 @@ def _extract_json(text: str) -> dict | None:
         return None
 
 
-async def chat_json(system: str, user: str, max_tokens: int = 600) -> dict | None:
-    """JSON-only completion. Tries Groq JSON mode, then plain text + extraction."""
+async def chat_json(system: str, user: str, max_tokens: int = 600, timeout: float | None = None) -> dict | None:
+    """JSON-only completion. Tries Groq JSON mode, then plain text + extraction.
+    `timeout` overrides LLM_TIMEOUT_SECONDS for background work that can afford to wait."""
     c = client()
     if c is None:
         return None
+    if timeout is not None:
+        c = c.with_options(timeout=timeout)
     msgs = [{"role": "system", "content": system + " Output only the JSON object."}, {"role": "user", "content": user}]
     for kwargs in ({"response_format": {"type": "json_object"}}, {}):
         try:

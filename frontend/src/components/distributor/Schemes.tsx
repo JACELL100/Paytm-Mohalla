@@ -59,6 +59,7 @@ function Schemes() {
   const active = list.filter((s) => s.active || s.valid_from > today);
   const archived = list.filter((s) => !s.active && s.valid_from <= today);
   const cover = profile.data?.coverage ?? [];
+  const pincodes = profile.data?.distributor.pincodes ?? [];
   const shops = cover.reduce((a, c) => a + c.merchants, 0);
 
   const archive = async (s: Scheme) => {
@@ -102,9 +103,18 @@ function Schemes() {
           <div>
             <p className="eyebrow">{tx("Your coverage", "आपका इलाका")}</p>
             {profile.data ? (
-              <p className="tabular text-[17px] font-semibold tracking-[-0.02em] text-ink">
-                {cover.length} {cover.length === 1 ? tx("neighbourhood cell", "मोहल्ला सेल") : tx("neighbourhood cells", "मोहल्ला सेल")}
-              </p>
+              <>
+                <p className="tabular text-[17px] font-semibold tracking-[-0.02em] text-ink">
+                  {pincodes.length > 0
+                    ? `${pincodes.length} ${pincodes.length === 1 ? tx("pincode", "पिनकोड") : tx("pincodes", "पिनकोड")} · ${cover.length} ${cover.length === 1 ? tx("cell", "सेल") : tx("cells", "सेल")}`
+                    : `${cover.length} ${cover.length === 1 ? tx("neighbourhood cell", "मोहल्ला सेल") : tx("neighbourhood cells", "मोहल्ला सेल")}`}
+                </p>
+                {pincodes.length > 0 && (
+                  <p className="mt-0.5 max-w-[320px] truncate text-[12.5px] text-ink-2 tabular" title={pincodes.join(", ")}>
+                    {pincodes.join(" · ")}
+                  </p>
+                )}
+              </>
             ) : (
               <Skeleton className="mt-1 h-5 w-40" />
             )}

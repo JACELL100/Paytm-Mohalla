@@ -40,7 +40,7 @@ from ..models import (
     Scheme,
     Sku,
 )
-from . import cache, nudges
+from . import cache, nudges, supply_risk
 from .common import discounted_price, fee_of, haversine_km, sku_dict
 from .credit import loan_dict
 
@@ -185,6 +185,8 @@ def serialize_view(v: PoolView, st: cache.Static, viewer: bool) -> dict:
         "chain": {"pool_id_hex": pool.chain_id_hex, "contract_address": addr, "contract_url": explorer_address(addr),
                   "create_tx": tx_ref(v.create_tx)},
         "recent_joins": [{"at": clock.iso(c.created_at), "cases": c.cases} for c in v.members[:10]],
+        # Supply Risk Engine verdict for the distributor / ops (in memory, no I/O); shops don't see it
+        "supply_risk": None if viewer else supply_risk.for_sku(sku.code, sku.name, sku.name_hi),
     }
 
 

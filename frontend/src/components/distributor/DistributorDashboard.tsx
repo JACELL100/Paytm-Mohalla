@@ -26,6 +26,7 @@ import { ReportIssueModal } from "@/components/calls/ReportIssueModal";
 import { IssueCard } from "./Issues";
 import { QrModal, type QrTarget } from "./QrModal";
 import { VoucherRowAction } from "@/components/delivery/VoucherRowAction";
+import { SupplyAlertStrip, SupplyRiskChip, SupplyRiskNote } from "./SupplyWatch";
 
 const DEMO_SHOP = /^Ramesh General Store$/i;
 
@@ -37,6 +38,7 @@ export function Header() {
   const tabs = [
     { href: "/d", label: tx("Orders", "ऑर्डर") },
     { href: "/d/schemes", label: tx("Schemes & pools", "स्कीम और पूल") },
+    { href: "/d/supply", label: tx("Supply watch", "सप्लाई वॉच") },
   ];
   return (
     <header className="glass-bar sticky top-0 z-[60]">
@@ -178,6 +180,7 @@ function OrderCard({ o, i, onQr, issues, onIssue, onOpenCall }: { o: Distributor
               <Badge tone={funded ? "ok" : "neutral"} dot={funded}>
                 {funded ? tx("Funded, ready to ship", "फंडेड, भेजने के लिए तैयार") : tx("Settled", "पूरा हुआ")}
               </Badge>
+              {funded && <SupplyRiskChip risk={o.pool.supply_risk} />}
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-2">
               <span className="tabular">
@@ -214,6 +217,7 @@ function OrderCard({ o, i, onQr, issues, onIssue, onOpenCall }: { o: Distributor
           </div>
         )}
       </div>
+      {o.pool.status === "funded" && <SupplyRiskNote risk={o.pool.supply_risk} />}
 
       <AnimatePresence initial={false}>
         {open && (
@@ -321,6 +325,10 @@ function Dashboard() {
 
       <div className="mt-8">
         <Summary s={summary.data} />
+      </div>
+
+      <div className="mt-4">
+        <SupplyAlertStrip />
       </div>
 
       <section className="mt-12" aria-labelledby="funded-h">

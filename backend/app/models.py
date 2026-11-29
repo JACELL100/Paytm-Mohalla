@@ -61,6 +61,7 @@ class Merchant(Base):
     h3_r8: Mapped[str] = mapped_column(String(20), index=True)
     h3_r7: Mapped[str] = mapped_column(String(20), index=True)
     area_name: Mapped[str] = mapped_column(String(80))
+    pincode: Mapped[str | None] = mapped_column(String(6))  # 6-digit Indian PIN the shop was set up with
     lang: Mapped[str] = mapped_column(String(4), default="hi")
     wallet_index: Mapped[int] = mapped_column(Integer, unique=True)
     wallet_address: Mapped[str] = mapped_column(String(42))
@@ -114,6 +115,7 @@ class Distributor(Base):
     name: Mapped[str] = mapped_column(String(120))
     coverage_h3: Mapped[list] = mapped_column(JSON, default=list)  # H3 res-7 cells
     categories: Mapped[list] = mapped_column(JSON, default=list)
+    pincodes: Mapped[list | None] = mapped_column(JSON)  # PINs the distributor serves (coverage_h3 is built from them)
     wallet_index: Mapped[int] = mapped_column(Integer, unique=True)
     wallet_address: Mapped[str] = mapped_column(String(42))
     phone: Mapped[str | None] = mapped_column(String(20))
@@ -418,6 +420,24 @@ class CallReminder(Base):
     channel: Mapped[str | None] = mapped_column(String(8))  # web | pstn | none (nudge only)
     call_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(TZDateTime)
+
+
+class SupplySignal(Base):
+    """One piece of evidence for the Supply Risk Engine (services/supply_risk.py): a news headline, a market
+    or weather reading, or a clearly labelled demo scenario. Risks per SKU are computed from these in memory."""
+
+    __tablename__ = "supply_signals"
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(64), unique=True)  # dedupe: news = hash(driver+link), market = ticker
+    driver: Mapped[str] = mapped_column(String(32), index=True)  # e.g. edible_oil, transport, wheat
+    kind: Mapped[str] = mapped_column(String(12))  # news | market | weather | scenario
+    title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(String(1000))
+    source: Mapped[str | None] = mapped_column(String(160))
+    severity: Mapped[float] = mapped_column(Float)  # 0..1: how bad for supply, before recency decay
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    published_at: Mapped[datetime] = mapped_column(TZDateTime)
+    fetched_at: Mapped[datetime] = mapped_column(TZDateTime)
 
 
 # real-data tables (sales uploads, test top-ups, Paytm webhook) live in their own module

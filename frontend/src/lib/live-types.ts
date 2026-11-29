@@ -32,7 +32,24 @@ export interface GeoPlace {
   h3_r7: string;
   h3_r8: string;
   area_name: string | null;
+  /** 6-digit PIN at this point, when OSM knows it */
+  postcode?: string | null;
   source: "osm" | "none";
+}
+
+/** GET /geo/pincode/{pin}: where a PIN is and roughly how big */
+export interface GeoPincode {
+  pincode: string;
+  lat: number;
+  lng: number;
+  radius_km: number;
+  area_name: string | null;
+  /** post-office localities, delivery offices first (India Post) */
+  localities: string[];
+  district: string | null;
+  state: string | null;
+  h3_r7: string;
+  source: string;
 }
 
 export interface Cell {
@@ -74,6 +91,7 @@ export interface LiveDistributor {
   phone: string | null;
   coverage_h3: string[];
   categories: string[];
+  pincodes: string[];
   is_simulated: boolean;
 }
 
@@ -90,6 +108,7 @@ export interface MerchantOnboardingBody {
   lat: number;
   lng: number;
   area_name?: string;
+  pincode?: string;
   phone?: string;
   consent?: boolean;
 }
@@ -100,6 +119,8 @@ export interface DistributorOnboardingBody {
   coverage_h3?: string[];
   center?: { lat: number; lng: number };
   radius_km?: number;
+  /** PINs served; the server builds coverage from them when coverage_h3 is not sent */
+  pincodes?: string[];
   categories?: string[];
   wallet_address?: string;
 }

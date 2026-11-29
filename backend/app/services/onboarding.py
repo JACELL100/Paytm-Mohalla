@@ -5,6 +5,8 @@ Wallets are HD-derived like the seed (app/chain/wallets.py):
   distributors  wallet_index = max(existing distributor index) + 1 (seed uses 10000..)
 Location: browser geolocation or a map pin -> H3 res-7 / res-8 cells; area name from OpenStreetMap Nominatim
 (reverse geocoding, proper User-Agent, cached, graceful fallback when offline or rate limited).
+Pincodes: a 6-digit PIN -> centre point and size (Nominatim postcode search) + locality names (India Post).
+A shop is placed at its PIN (then fine-tuned on the map); a distributor's coverage is the cells over its PINs.
 """
 
 from __future__ import annotations
@@ -94,7 +96,16 @@ def normalize_cells(cells: list[str] | None) -> list[str]:
     return sorted(out)
 
 
-_geo_cache: dict[tuple, tuple[float, str | None]] = {}
+_geo_cache: dict[tuple, tuple[float, str | None, str | None]] = {}
+
+
+def clean_postcode(v) -> str | None:
+    """OSM postcodes are free text ("400 059", "400059;400072"): the first valid 6-digit PIN, else None."""
+    for part in re.split(r"[;,]", str(v or "")):
+        p = re.sub(r"\s+", "", part)
+        if PIN_RE.match(p):
+            return p
+    return None
 _last_call = 0.0
 
 
@@ -115,11 +126,11 @@ async def reverse_geocode(lat: float, lng: float) -> dict:
     global _last_call
     check_latlng(lat, lng)
     out = {"lat": lat, "lng": lng, "h3_r7": h3.latlng_to_cell(lat, lng, 7), "h3_r8": h3.latlng_to_cell(lat, lng, 8),
-           "area_name": None, "source": "none"}
+           "area_name": None, "postcode": None, "source": "none"}
     key = (round(lat, 4), round(lng, 4))
     hit = _geo_cache.get(key)
     if hit and time.monotonic() - hit[0] < 24 * 3600:
-        return {**out, "area_name": hit[1], "source": "osm" if hit[1] else "none"}
+        return {**out, "area_name": hit[1], "postcode": hit[2], "source": "osm" if hit[1] else "none"}
     if not settings.nominatim_url:
         return out
     wait = 1.0 - (time.monotonic() - _last_call)
@@ -135,14 +146,147 @@ async def reverse_geocode(lat: float, lng: float) -> dict:
                                     "accept-language": "en"})
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
-        name = _area_from((r.json() or {}).get("address") or {})
+        address = (r.json() or {}).get("address") or {}
+        name = _area_from(address)
+        postcode = clean_postcode(address.get("postcode"))
     except Exception as e:  # noqa: BLE001 - graceful fallback
         log.info("reverse geocode failed (%s); no area name", e)
         return out
-    _geo_cache[key] = (time.monotonic(), name)
+    _geo_cache[key] = (time.monotonic(), name, postcode)
     if len(_geo_cache) > 5000:
         _geo_cache.clear()
-    return {**out, "area_name": name, "source": "osm" if name else "none"}
+    return {**out, "area_name": name, "postcode": postcode, "source": "osm" if name else "none"}
+
+
+# ------------------------------------------------------------------ pincodes
+PIN_RE = re.compile(r"^[1-9][0-9]{5}$")
+PIN_RADIUS_DEFAULT_KM = 2.5  # a city PIN is a few km across; used when OSM has no outline for it
+PIN_RADIUS_MIN_KM, PIN_RADIUS_MAX_KM = 1.5, 8.0
+_pin_cache: dict[str, tuple[float, dict]] = {}
+
+
+def clean_pincode(pin: str | None, required: bool = False) -> str | None:
+    v = re.sub(r"\s+", "", str(pin or ""))
+    if not v:
+        if required:
+            raise HTTPException(422, "Enter the 6-digit pincode")
+        return None
+    if not PIN_RE.match(v):
+        raise HTTPException(422, f"'{v[:10]}' is not a 6-digit Indian pincode")
+    return v
+
+
+async def _nominatim(path: str, params: dict) -> list | dict | None:
+    """One Nominatim call under the usage policy (<= 1 request/s, identifying User-Agent). None on failure."""
+    global _last_call
+    if not settings.nominatim_url:
+        return None
+    wait = 1.0 - (time.monotonic() - _last_call)
+    if wait > 0:
+        import asyncio
+
+        await asyncio.sleep(wait)
+    _last_call = time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=6.0, headers={"User-Agent": settings.geo_user_agent}) as c:
+            r = await c.get(f"{settings.nominatim_url.rstrip('/')}/{path}", params={**params, "format": "jsonv2"})
+        return r.json() if r.status_code == 200 else None
+    except Exception as e:  # noqa: BLE001 - graceful fallback
+        log.info("nominatim %s failed (%s)", path, e)
+        return None
+
+
+async def _india_post(pin: str) -> dict | None:
+    """Post offices for a PIN: {"localities": [...], "district", "state"}. None when unknown or unreachable."""
+    if not settings.india_post_url:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=6.0, headers={"User-Agent": settings.geo_user_agent}) as c:
+            r = await c.get(f"{settings.india_post_url.rstrip('/')}/pincode/{pin}")
+        body = r.json() if r.status_code == 200 else None
+        res = body[0] if isinstance(body, list) and body else None
+        offices = (res or {}).get("PostOffice") or []
+        if not res or res.get("Status") != "Success" or not offices:
+            return {"localities": [], "district": None, "state": None, "found": False}
+        # delivery offices first: they are the neighbourhoods people actually name
+        offices = sorted(offices, key=lambda o: o.get("DeliveryStatus") != "Delivery")
+        names = list(dict.fromkeys(" ".join(str(o.get("Name") or "").split()) for o in offices if o.get("Name")))
+        return {"localities": names[:12], "district": offices[0].get("District"), "state": offices[0].get("State"),
+                "found": True}
+    except Exception as e:  # noqa: BLE001 - graceful fallback
+        log.info("india post lookup failed for %s (%s)", pin, e)
+        return None
+
+
+def _radius_from(place: dict) -> float:
+    """Half the PIN's size from its OSM outline. Most Indian PINs are only a point in OSM, whose bounding box is a
+    fixed placeholder, so only a real postal boundary is measured; otherwise a typical city PIN radius."""
+    if place.get("category") != "boundary" and place.get("type") != "postal_code":
+        return PIN_RADIUS_DEFAULT_KM
+    try:
+        s, n, w, e = (float(x) for x in place.get("boundingbox"))
+    except (TypeError, ValueError):
+        return PIN_RADIUS_DEFAULT_KM
+    half_diag = haversine_km(s, w, n, e) / 2
+    if half_diag < 0.5:  # a point, not an outline
+        return PIN_RADIUS_DEFAULT_KM
+    return round(min(PIN_RADIUS_MAX_KM, max(PIN_RADIUS_MIN_KM, half_diag * 0.8)), 1)
+
+
+async def pincode_lookup(pin: str) -> dict:
+    """Where a PIN is and how big it is. 404 when neither source knows it, 503 when both are unreachable."""
+    pin = clean_pincode(pin, required=True)
+    hit = _pin_cache.get(pin)
+    if hit and time.monotonic() - hit[0] < 7 * 24 * 3600:
+        return hit[1]
+    import asyncio
+
+    osm, post = await asyncio.gather(
+        _nominatim("search", {"postalcode": pin, "countrycodes": "in", "addressdetails": 1, "limit": 1}),
+        _india_post(pin))
+    place = osm[0] if isinstance(osm, list) and osm else None
+    if place is None and post and post.get("found"):
+        # OSM has no point for this PIN: find its main locality instead
+        q = ", ".join(x for x in (post["localities"][0], post.get("district"), post.get("state"), "India") if x)
+        found = await _nominatim("search", {"q": q, "countrycodes": "in", "addressdetails": 1, "limit": 1})
+        place = found[0] if isinstance(found, list) and found else None
+        if place is not None:  # a locality's outline is not the PIN's: use the default size
+            place = {**place, "category": "place", "type": "locality"}
+    if place is None:
+        if osm is None and post is None:
+            raise HTTPException(503, "Couldn't look up the pincode right now. Drop a pin on the map instead.")
+        raise HTTPException(404, f"Couldn't find pincode {pin}. Check it, or drop a pin on the map instead.")
+    lat, lng = float(place["lat"]), float(place["lon"])
+    addr = place.get("address") or {}
+    localities = (post or {}).get("localities") or []
+    district = (post or {}).get("district") or addr.get("state_district") or addr.get("city")
+    state = (post or {}).get("state") or addr.get("state")
+    city = addr.get("city") or addr.get("town") or district
+    local = localities[0] if localities else (addr.get("suburb") or addr.get("neighbourhood"))
+    area = ", ".join(dict.fromkeys(x for x in (local, city) if x))[:80] or None
+    out = {"pincode": pin, "lat": round(lat, 6), "lng": round(lng, 6),
+           "radius_km": _radius_from(place), "area_name": area,
+           "localities": localities, "district": district, "state": state, "h3_r7": h3.latlng_to_cell(lat, lng, 7),
+           "source": "+".join(s for s, ok in (("osm", True), ("indiapost", bool(localities))) if ok)}
+    _pin_cache[pin] = (time.monotonic(), out)
+    if len(_pin_cache) > 5000:
+        _pin_cache.clear()
+    return out
+
+
+async def cells_for_pincodes(pins: list[str]) -> tuple[list[str], list[dict]]:
+    """Coverage over a list of PINs: the res-7 cells within each PIN's radius of its centre."""
+    clean = list(dict.fromkeys(clean_pincode(p, required=True) for p in pins if str(p).strip()))
+    if not clean:
+        raise HTTPException(422, "Add at least one pincode you deliver to")
+    if len(clean) > 30:
+        raise HTTPException(422, "Up to 30 pincodes")
+    places, cells = [], set()
+    for p in clean:
+        info = await pincode_lookup(p)
+        places.append(info)
+        cells.update(cells_within(info["lat"], info["lng"], info["radius_km"]))
+    return normalize_cells(sorted(cells)), places
 
 
 async def merchants_per_cell(session: AsyncSession, cells: list[str]) -> dict[str, int]:
@@ -190,10 +334,12 @@ def clean(s: str | None, field: str, n: int) -> str:
 
 
 async def upsert_merchant(session: AsyncSession, current: Merchant | None, *, shop_name: str, owner_name: str,
-                          category: str, lang: str, lat: float, lng: float, area_name: str | None) -> Merchant:
+                          category: str, lang: str, lat: float, lng: float, area_name: str | None,
+                          pincode: str | None = None) -> Merchant:
     if category not in SHOP_CATEGORY_IDS:
         raise HTTPException(422, f"category must be one of {', '.join(sorted(SHOP_CATEGORY_IDS))}")
     check_latlng(lat, lng)
+    pin = clean_pincode(pincode)
     name, owner = clean(shop_name, "shop name", 160), clean(owner_name, "owner's name", 120)
     area = " ".join((area_name or "").split())[:80]
     if not area:
@@ -204,11 +350,13 @@ async def upsert_merchant(session: AsyncSession, current: Merchant | None, *, sh
         m = current
         m.name, m.owner_name, m.category, m.lang = name, owner, category, lang
         m.lat, m.lng, m.h3_r8, m.h3_r7, m.area_name = lat, lng, r8, r7, area
+        if pin:
+            m.pincode = pin
         forecasts.invalidate(m.id)  # shop type may have changed -> default mix
         return m
     idx = await next_merchant_index(session)
     m = Merchant(id=uuid.uuid4(), shop_no=idx - 100, name=name, owner_name=owner, category=category, lat=lat, lng=lng,
-                 h3_r8=r8, h3_r7=r7, area_name=area, lang=lang, wallet_index=idx,
+                 h3_r8=r8, h3_r7=r7, area_name=area, pincode=pin, lang=lang, wallet_index=idx,
                  wallet_address=wallets.address(idx), wallet_balance_paise=0, seed_balance_paise=0,
                  base_daily_paise=0, sales_stability=0.5, onboarded_on=clock.today(), is_demo=False,
                  is_simulated=False, created_at=clock.now())
@@ -223,9 +371,13 @@ async def save_contact(session: AsyncSession, m: Merchant, phone: str | None, co
 
 
 # ------------------------------------------------------------------ distributors
-async def coverage_from(cells: list[str] | None, center: dict | None, radius_km: float | None) -> list[str] | None:
+async def coverage_from(cells: list[str] | None, center: dict | None, radius_km: float | None,
+                        pincodes: list[str] | None = None) -> list[str] | None:
+    """Coverage cells: as picked on the map, else over the PINs, else a circle around a pin."""
     if cells:
         return normalize_cells(cells)
+    if pincodes:
+        return (await cells_for_pincodes(pincodes))[0]
     if center and radius_km:
         return cells_within(float(center["lat"]), float(center["lng"]), float(radius_km))
     return None
@@ -233,13 +385,16 @@ async def coverage_from(cells: list[str] | None, center: dict | None, radius_km:
 
 async def upsert_distributor(session: AsyncSession, current: Distributor | None, *, company_name: str | None,
                              phone: str | None, coverage: list[str] | None, categories: list[str] | None,
-                             wallet_address: str | None, create: bool) -> Distributor:
+                             wallet_address: str | None, create: bool, pincodes: list[str] | None = None) -> Distributor:
     cats = None
     if categories is not None:
         bad = [c for c in categories if c not in CATEGORIES]
         if bad:
             raise HTTPException(422, f"Unknown product category: {bad[0]}")
         cats = sorted(set(categories))
+    pins = None
+    if pincodes is not None:
+        pins = list(dict.fromkeys(clean_pincode(p, required=True) for p in pincodes if str(p).strip()))[:30]
     num = calls.normalize_phone(phone) if phone and phone.strip() else None
     addr = checksum(wallet_address.strip()) if wallet_address and wallet_address.strip() else None
     if current is not None and not current.is_simulated:
@@ -254,6 +409,8 @@ async def upsert_distributor(session: AsyncSession, current: Distributor | None,
             d.coverage_h3 = coverage
         if cats is not None:
             d.categories = cats
+        if pins is not None:
+            d.pincodes = pins
         if addr:
             d.wallet_address = addr
         return d
@@ -263,7 +420,7 @@ async def upsert_distributor(session: AsyncSession, current: Distributor | None,
         raise HTTPException(422, "Pick the area you deliver to on the map")
     idx = await next_distributor_index(session)
     d = Distributor(id=uuid.uuid4(), key=f"d{idx}", name=clean(company_name, "company name", 120), coverage_h3=coverage,
-                    categories=cats or [], wallet_index=idx, wallet_address=addr or wallets.address(idx), phone=num,
+                    categories=cats or [], pincodes=pins or None, wallet_index=idx, wallet_address=addr or wallets.address(idx), phone=num,
                     is_simulated=False)
     session.add(d)
     await session.flush()

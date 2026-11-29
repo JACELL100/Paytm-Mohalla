@@ -8,12 +8,12 @@ It forecasts what each neighbourhood shop will need from its Paytm payment data,
 
 ## Live demo
 
-| | URL |
-|---|---|
-| Website + app | **https://paytm-mohalla.vercel.app** |
-| Merchant app (Ramesh) | https://paytm-mohalla.vercel.app/login → *Ramesh Gupta* |
-| Paytm ops console + Demo Director | https://paytm-mohalla.vercel.app/login → *Paytm Ops* |
-| API (FastAPI docs) | https://paytm-mohalla-api.onrender.com/docs |
+|                                   | URL                                                        |
+| --------------------------------- | ---------------------------------------------------------- |
+| Website + app                     | **https://paytm-mohalla.vercel.app**                 |
+| Merchant app (Ramesh)             | https://paytm-mohalla.vercel.app/login → *Ramesh Gupta* |
+| Paytm ops console + Demo Director | https://paytm-mohalla.vercel.app/login → *Paytm Ops*    |
+| API (FastAPI docs)                | https://paytm-mohalla-api.onrender.com/docs                |
 
 The API runs on Render's free plan and sleeps after 15 minutes without traffic; the first request after that takes about a minute. Open `/health` a couple of minutes before a demo.
 
@@ -47,20 +47,20 @@ npm install && cp .env.example .env.local && npm run dev   # http://localhost:30
 
 ## Deployment (free tiers)
 
-| Part | Where | How it deploys |
-|---|---|---|
-| Frontend | Vercel (Hobby) | Every push to `main` (project root: `frontend/`) |
-| Backend | Render (free web service, Singapore) | Every push to `main`; see `render.yaml` |
-| Database + auth | Supabase (Postgres, Mumbai) | `backend/`: `python -m app.scripts.init_db` then `python -m app.scripts.seed` |
-| Contracts | Sepolia | `contracts/deploy.py --network sepolia` (web3.py) |
+| Part            | Where                                | How it deploys                                                                      |
+| --------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| Frontend        | Vercel (Hobby)                       | Every push to `main` (project root: `frontend/`)                                |
+| Backend         | Render (free web service, Singapore) | Every push to `main`; see `render.yaml`                                         |
+| Database + auth | Supabase (Postgres, Mumbai)          | `backend/`: `python -m app.scripts.init_db` then `python -m app.scripts.seed` |
+| Contracts       | Sepolia                              | `contracts/deploy.py --network sepolia` (web3.py)                                 |
 
 Secrets live only in each platform's environment settings and in git-ignored `.env` files. See `backend/.env.example` and `frontend/.env.example`.
 
 ## Live contracts (Sepolia)
 
-| Contract | Address |
-|---|---|
-| MohallaPools (escrow) | [`0x2134bDe5cF058f93c5989fBBA02faBF411320EF0`](https://sepolia.etherscan.io/address/0x2134bDe5cF058f93c5989fBBA02faBF411320EF0) |
+| Contract                  | Address                                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| MohallaPools (escrow)     | [`0x2134bDe5cF058f93c5989fBBA02faBF411320EF0`](https://sepolia.etherscan.io/address/0x2134bDe5cF058f93c5989fBBA02faBF411320EF0) |
 | MockINR (tINR test rupee) | [`0x07eFeEa7335747e26d93dAfd40D1745B5f624163`](https://sepolia.etherscan.io/address/0x07eFeEa7335747e26d93dAfd40D1745B5f624163) |
 
 EAS schemas (for the on-chain Trade Trust Score) are registered on Sepolia's Ethereum Attestation Service.
