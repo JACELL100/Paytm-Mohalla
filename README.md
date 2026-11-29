@@ -22,7 +22,7 @@ Built by **Team DotLocal** for the **Paytm Build for India AI Hackathon (Mumbai)
 4. [Roles and features](#4-roles-and-features)
 5. [AI features](#5-ai-features)
 6. [Lending: Pool Credit](#6-lending-pool-credit)
-7. [Blockchain: escrow, delivery ledger, trust](#7-blockchain-escrow-delivery-ledger-trust)
+7. [**Blockchain: the trust layer** ⛓️](#7-blockchain-the-trust-layer)
 8. [AI phone and web calls](#8-ai-phone-and-web-calls)
 9. [Telegram alerts and flash deals](#9-telegram-alerts-and-flash-deals)
 10. [Real data and open data](#10-real-data-and-open-data)
@@ -52,6 +52,18 @@ Paytm Mohalla turns neighbouring Paytm merchants into **one bulk buyer**.
 - **Voice-first:** a Hindi/English AI assistant, **Mohalla Saathi**, talks to shopkeepers in the app, in browser calls and on **real phone calls**. It's designed as a new skill for Paytm's AI Soundbox.
 
 Merchants never see crypto or pay gas. Paytm's relayer signs and pays every transaction fee.
+
+> [!IMPORTANT]
+> ### ⛓️ Why blockchain, in 30 seconds
+> Mohalla moves **money between strangers**: competing kiranas pool cash for one distributor, and a lender's credit funds the order. Nobody should have to trust anybody else, **including Paytm**. So the rules live in smart contracts on **Ethereum Sepolia**:
+> - 🔒 **All-or-nothing escrow:** the pool either fills and the order ships, or **every shop is refunded automatically**.
+> - ✍️ **Merchant-signed money movement:** commits and delivery confirmations need the **shop's own EIP-712 signature**. Even the operator can't move a shop's money.
+> - 📦 **Tamper-proof delivery QR:** each QR's hash is **registered on-chain** by the distributor; it's single-use, bound to one shop, and expires. Forgeries and copies fail.
+> - 🪪 **Non-anonymous decisions:** "received / partial / not received" is written on-chain **with the shop's attested identity** (merchant ID + shop name, never personal data).
+> - 💸 **Gasless for merchants:** shops never hold ETH or see crypto. Paytm's relayer pays every fee.
+> - 🧾 **Public proof:** anyone can open `paytm-mohalla.vercel.app/v/<hash>` and see the whole delivery on Etherscan.
+>
+> **3 contracts deployed** · **49 Foundry tests** · **real transactions on Sepolia today** → [jump to the deep-dive](#7-blockchain-the-trust-layer)
 
 ## 2. The problem
 - **Kiranas pay more for the same stock.** A shop buys 3–5 cases at a time and never reaches distributor discount slabs (e.g. 6% off at 40 cases) that supermarkets and quick-commerce dark stores get.
@@ -141,27 +153,105 @@ Three roles, each with its own console. Sign in with Google (Supabase auth) and 
 - **Explainable:** every offer has a reason in English and Hindi. Requests over the limit are rejected with the limit shown.
 - **Production model:** an NBFC partner underwrites and owns the loan; Paytm distributes it and supports collections (the AI calling agent can make repayment reminders).
 
-## 7. Blockchain: escrow, delivery ledger, trust
-All contracts are on **Ethereum Sepolia** (chain id 11155111), written in Solidity on OpenZeppelin, tested with **Foundry** and deployed with **web3.py** (`contracts/deploy.py`).
+## 7. Blockchain: the trust layer
+Blockchain is not decoration in Mohalla. It is what lets **shops that compete with each other, a distributor, and a lender** put money into one order **without trusting each other or Paytm**. Every rupee's path, and every delivery decision, is enforced by smart contracts and publicly verifiable.
 
-| Contract | Address | Role |
+All contracts run on **Ethereum Sepolia** (chain id `11155111`). They're written in **Solidity 0.8.31** on **OpenZeppelin 5**, tested with **Foundry** (49 tests including fee-maths fuzzing), and deployed with **web3.py** (`contracts/deploy.py`).
+
+### 7.1 Contracts on Sepolia
+| Contract | Address | What it does |
 |---|---|---|
-| **MohallaPools** (escrow) | [`0x2134bDe5cF058f93c5989fBBA02faBF411320EF0`](https://sepolia.etherscan.io/address/0x2134bDe5cF058f93c5989fBBA02faBF411320EF0) | All-or-nothing group-buy escrow: `createPool`, `commitFor`, `markFailed`, `refund`, `confirmDelivery`. 1% fee (`feeBps = 100`) to the Paytm treasury on release. |
-| **MockINR (tINR)** | [`0x07eFeEa7335747e26d93dAfd40D1745B5f624163`](https://sepolia.etherscan.io/address/0x07eFeEa7335747e26d93dAfd40D1745B5f624163) | Test rupee (2 decimals = paise) with ERC-2612 `permit`, so merchants never need ETH. Stands in for rupees held in a regulated escrow bank. |
-| **DeliveryLedger** | [`0xDe44AD211e5b3E2e8E34B5A7cd3499Fdd1fB2Bbc`](https://sepolia.etherscan.io/address/0xDe44AD211e5b3E2e8E34B5A7cd3499Fdd1fB2Bbc) | Operator-attested identity registry (wallet → merchant ID + shop name), distributor-signed delivery vouchers, merchant-signed delivery decisions. |
-| **Ethereum Attestation Service** | [`0xC2679fBD37d54388Ce493F1DB75320D236e1815e`](https://sepolia.easscan.org) | Delivery and commitment attestations that back the trust score. |
+| ⛓️ **MohallaPools** (escrow) | [`0x2134bDe5cF058f93c5989fBBA02faBF411320EF0`](https://sepolia.etherscan.io/address/0x2134bDe5cF058f93c5989fBBA02faBF411320EF0) | All-or-nothing group-buy escrow. Holds each shop's commitment and releases it per shop on delivery, minus a **1% Paytm fee paid on-chain** (`feeBps = 100`). |
+| 🪙 **MockINR (tINR)** | [`0x07eFeEa7335747e26d93dAfd40D1745B5f624163`](https://sepolia.etherscan.io/address/0x07eFeEa7335747e26d93dAfd40D1745B5f624163) | Test rupee, 2 decimals (= paise), with **ERC-2612 `permit`** so merchants approve the escrow with a signature instead of a gas-paying transaction. Stands in for rupees in a regulated escrow bank. |
+| 📦 **DeliveryLedger** | [`0xDe44AD211e5b3E2e8E34B5A7cd3499Fdd1fB2Bbc`](https://sepolia.etherscan.io/address/0xDe44AD211e5b3E2e8E34B5A7cd3499Fdd1fB2Bbc) | Operator-attested **identity registry**, **distributor-signed delivery vouchers** (the QR), and **merchant-signed delivery decisions**. |
+| 🧾 **Ethereum Attestation Service** | [`0xC2679fBD37d54388Ce493F1DB75320D236e1815e`](https://sepolia.easscan.org) | Delivery and commitment **attestations** that make the Trade Trust Score independently checkable. |
 
-**Security model**
-- **Gasless:** each shop has an HD-derived wallet. The shop signs EIP-712 messages; Paytm's operator relays them and pays gas. Shops hold **0 ETH**.
-- **Non-custodial rules:** commits and delivery confirmations need **the merchant's own signature**, so even the operator can't move a shop's money on its own. Nonces prevent replay.
-- **All-or-nothing:** a pool that misses its deadline is marked failed and everyone is refunded. Funded but undelivered shares are refundable after the delivery deadline.
-- **Delivery QR:**
-  - `voucherHash = keccak256(voucher id, pool, merchant, distributor, cases, amount, expiry, salt)`, registered on-chain by the distributor's signature.
-  - Single-use, bound to one shop, expires (24 h by default).
-  - Forged, copied, expired or reused QRs are rejected.
-- **Identity, not anonymity:** decisions are logged with the shop's **Mohalla merchant ID and shop name**. **Never phone numbers or personal names** (DPDP).
-- **Reliability:** an outbox table (`chain_txs`) plus a single relayer, so the UI never waits on the chain. Transactions show *pending → confirmed* with Etherscan links. Sepolia gas limits are tuned (the network charges 1.4–2.5× a local chain).
-- **Production path:** the same rules run on RBI's programmable e-rupee or a bank escrow, with the chain as the audit trail. Merchant keys move to device passkeys or smart accounts.
+### 7.2 The money and proof flow on-chain
+```
+ SHOP (EIP-712 signs)        PAYTM RELAYER (pays gas)                  CONTRACTS ON SEPOLIA
+ ────────────────────        ────────────────────────                  ─────────────────────────────────────────
+                             createPool(id, supplier, price, target,   MohallaPools ── PoolCreated
+                                        deadline, deliveryDeadline)
+ Pool Credit approved  ───►  mint(shopWallet, amount)                  MockINR      ── Transfer  (loan → escrow wallet)
+ signs ERC-2612 Permit ───►  permit(shop, MohallaPools, max, sig)      MockINR      ── Approval  (no ETH needed)
+ signs Commit(pool,qty) ──►  commitFor(pool, shop, qty, sig)           MohallaPools ── Committed → PoolFunded when full
+                                                                            │
+           deadline passes, not full ─────────────────────────────►  markFailed + refund(shop)   ── PoolFailed, Refunded
+                                                                            │
+ DISTRIBUTOR signs IssueVoucher ─► issueVoucher(v, hash, sig)          DeliveryLedger ── VoucherIssued   (= the QR)
+ SHOP scans QR, signs DeliveryDecision ─► recordDecision(...)           DeliveryLedger ── DeliveryDecided (with identity)
+   └─ if "received": also signs Delivery ─► confirmDelivery(pool, shop) MohallaPools  ── Delivered (99% supplier, 1% Paytm)
+                             attest(delivery / commitment)             EAS          ── Attested   (→ trust score)
+```
+
+### 7.3 MohallaPools: the all-or-nothing escrow
+| Function | Who calls it | What happens |
+|---|---|---|
+| `createPool(id, supplier, unitPrice, targetQty, deadline, deliveryDeadline)` | Operator | Opens a pool; `id = keccak256(pool uuid)`. |
+| `commitFor(id, merchant, qty, sig)` | Anyone may relay, but it needs the **merchant's signature** | Pulls `qty × unitPrice` tINR into escrow; flips to **Funded** at the target. One commitment per shop per pool. |
+| `markFailed(id)` | Anyone, after the deadline | An unfilled pool becomes **Failed**. |
+| `refund(id, merchant)` | Anyone | **Failed** pool: full refund. **Funded but undelivered** after the delivery deadline: refund that shop. Money always goes back to the merchant. |
+| `confirmDelivery(id, merchant, sig)` | Anyone may relay, but it needs the **merchant's signature** | Pays the supplier `amount − fee` and the treasury the fee. |
+
+**Events:** `PoolCreated`, `Committed`, `PoolFunded`, `PoolFailed`, `Delivered`, `Refunded`, `FeeUpdated`.
+**EIP-712 domain** `MohallaPools` v1. **Signed types:** `Commit(bytes32 poolId,uint32 qty,uint256 nonce)` and `Delivery(bytes32 poolId,uint256 nonce)`.
+**Errors:** `NotOpen`, `DeadlinePassed`, `ExceedsTarget`, `AlreadyCommitted`, `BadSignature`, `NotFunded`, `NotRefundable`, `AlreadySettled`.
+
+### 7.4 DeliveryLedger: the tamper-proof delivery QR
+| Function | What happens |
+|---|---|
+| `registerIdentity(wallet, merchantId, shopName)` | The operator attests who owns a shop wallet (Mohalla merchant ID + shop name). This is what makes later decisions **non-anonymous**. |
+| `issueVoucher(v, voucherHash, distributorSig)` | Registers the QR: `voucherHash` must equal `hashVoucher(v)` (pool, merchant, distributor, cases, amount, expiry, salt) **and** carry the distributor's signature. Emits `VoucherIssued`. |
+| `recordDecision(voucherHash, decision, casesReceived, noteHash, merchantSig)` | The bound merchant's signed decision: `Received`, `Partial` (cases received) or `NotReceived`. Emits **`DeliveryDecided`, which includes `merchantId` and `shopName`**. |
+| `cancelVoucher(voucherHash, distributorSig)` | The distributor withdraws an unused QR. |
+
+**EIP-712 domain** `MohallaDelivery` v1. **Signed types:**
+`IssueVoucher(bytes32 voucherHash,bytes32 poolId,address merchant,uint32 cases,uint64 expiresAt,uint256 nonce)`,
+`DeliveryDecision(bytes32 voucherHash,uint8 decision,uint32 casesReceived,bytes32 noteHash,uint256 nonce)`,
+`CancelVoucher(bytes32 voucherHash,uint256 nonce)`.
+
+**What this rejects (`HashMismatch`, `BadSignature`, `UnknownVoucher`, `NotIssued`, `Expired`, `NotRegistered`, `BadDecision`):**
+- a **forged QR** (its hash isn't on-chain),
+- a **copied QR** scanned by another shop (bound to one merchant),
+- an **expired** QR (24 h by default),
+- a **reused** QR (single decision),
+- partial cases above what was issued,
+- decisions from wallets without an attested identity.
+
+### 7.5 Gasless and signature-based, by design
+- **HD wallets:** each shop and distributor has a wallet derived from a private mnemonic (`m/44'/60'/0'/0/{index}`). Shops hold **0 ETH**.
+- **Signatures, not transactions:** the shop signs EIP-712 messages and an ERC-2612 permit; Paytm's **operator relays** them and pays gas. So the operator can relay a commit or a delivery, but **can't forge one**.
+- **Nonces** on every signer prevent replay across pools and contracts.
+- **Outbox + single relayer:** every chain action is a row in `chain_txs`; one relayer sends them in nonce order, retries with gas bumps, and writes back status and the Etherscan hash. The UI shows *pending → confirmed* without ever waiting on the chain.
+- **Tuned for Sepolia:** gas limits are about 1.5× measured costs (Sepolia charges 1.4–2.5× a local chain; an EAS attest costs about 1.27M gas), adjustable with `GAS_LIMIT_MULTIPLIER`.
+
+### 7.6 Live on Sepolia: real transactions from today's pools
+| Step | Transaction |
+|---|---|
+| Medicine pool (Paracetamol 500mg) **created** | [`0x38c7…1f15`](https://sepolia.etherscan.io/tx/0x38c78891789627b35819b182c53ba5ebdb97765cb7d69b7f5918808781c41f15) |
+| **Pool Credit** minted into the shop's escrow wallet | [`0xd67b…5fd3`](https://sepolia.etherscan.io/tx/0xd67b7610fc8e13fa90671e2824dc4703ceb210c9b672dee666edd345ca1b5fd3) |
+| Shop's **signed commit**: pool becomes **Funded 4/4** | [`0x83fe…46df`](https://sepolia.etherscan.io/tx/0x83fe29d37ea53fc8c70f4648ff5383c224bcfcb986c8b439109cef7f4c0546df) |
+| Gasless **ERC-2612 permit** (Bread pool) | [`0xd88d…0b89`](https://sepolia.etherscan.io/tx/0xd88d2216dcff1637e02cd62a0c422d6f36d17a6af949ae42ba65deba5f460b89) |
+| **Delivery confirmed**: escrow released, 99% to the distributor + 1% Paytm fee | [`0x3b9b…be37`](https://sepolia.etherscan.io/tx/0x3b9b83c653ed8478b958e493c3490ddb195112e4f4d149ab8999b2fc839cbe37) |
+
+See every event live on the [MohallaPools event log](https://sepolia.etherscan.io/address/0x2134bDe5cF058f93c5989fBBA02faBF411320EF0#events) and the [DeliveryLedger event log](https://sepolia.etherscan.io/address/0xDe44AD211e5b3E2e8E34B5A7cd3499Fdd1fB2Bbc#events).
+
+### 7.7 Verify it yourself
+1. **Scan any delivery QR** with a phone camera. It opens `paytm-mohalla.vercel.app/v/<hash>` with the voucher's status timeline (issued → decision → payment released) and Etherscan links. No login needed.
+2. **In the app,** every money action shows a *pending → confirmed* badge linking to its Sepolia transaction.
+3. **From code:** `contracts/smoke_test.py` (mint → permit → commit → funded → delivery) and `contracts/smoke_delivery.py` (identity → issue QR → decision → release) run the full on-chain flows with web3.py.
+4. **Tests:** `cd contracts && forge test` (MohallaPools: happy path, refunds, replay, wrong signer, over-target, double delivery, fee fuzzing; DeliveryLedger: forged/replayed/expired vouchers, wrong merchant, double decisions, unregistered identity).
+
+### 7.8 Privacy on a public chain
+Sepolia is public and permanent, so **nothing personal goes on-chain**: no phone numbers, no owner names, no sales. Only the Mohalla merchant ID, shop name, wallet address, amounts and decisions. The identity is still **not anonymous**, because the operator's attestation ties each wallet to a registered shop. That's the balance DPDP needs.
+
+### 7.9 From hackathon to production
+| Today (prototype) | Production path |
+|---|---|
+| tINR test rupee on Sepolia | Rupees in a **regulated escrow bank account**, or **RBI's programmable e-rupee** (programmable by merchant, purpose and expiry) |
+| Public testnet | A **permissioned chain** or **hash anchoring** on a public chain as the audit trail |
+| Server-held HD wallets | Merchant keys on-device via **passkeys / smart accounts**, so not even Paytm can sign for a shop |
+| Operator attests identity | Identity attested from **Paytm KYC** |
 
 ## 8. AI phone and web calls
 **Real phone calls over a SIM, for free**
