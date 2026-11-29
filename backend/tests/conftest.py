@@ -9,11 +9,25 @@ import tempfile
 from pathlib import Path
 
 _tmp = Path(tempfile.mkdtemp(prefix="mohalla-test-"))
+# Isolation: backend/.env (the developer's live settings: Supabase, Sepolia keys, MIN_POOL_SHOPS=2, ...) is NOT read,
+# and every setting that could reach a network service or change behaviour is pinned here, before any app import.
 os.environ.update({
-    "DATABASE_URL": f"sqlite+aiosqlite:///{(_tmp / 'test.db').as_posix()}",
-    "AUTH_MODE": "dev", "SUPABASE_URL": "", "DEMO_MODE": "true", "DEMO_CLOCK_RATE": "0", "CHAIN_MODE": "off",
-    "GROQ_API_KEY": "", "BACKGROUND_JOBS": "false", "DEMO_NOW": "2026-12-26T09:00:00+05:30",
-    "DEMO_POOL_DEADLINE_MINUTES": "3",
+    "MOHALLA_NO_DOTENV": "1",
+    "DATABASE_URL": f"sqlite+aiosqlite:///{(_tmp / 'test.db').as_posix()}", "PG_DRIVER": "auto",
+    "AUTH_MODE": "dev", "SUPABASE_URL": "", "SUPABASE_ANON_KEY": "", "SUPABASE_SERVICE_ROLE_KEY": "",
+    "DEMO_MODE": "true", "DEMO_CLOCK_RATE": "0", "DEMO_NOW": "2026-12-26T09:00:00+05:30",
+    "DEMO_POOL_DEADLINE_MINUTES": "3", "ENGINE_POOL_DEADLINE_MINUTES": "120", "MIN_POOL_SHOPS": "5",
+    "OPS_EMAILS": "", "STARTER_CREDIT_PAISE": "1500000",
+    "BACKGROUND_JOBS": "false", "CALL_SCHEDULER": "false",
+    "GROQ_API_KEY": "", "OPENROUTER_API_KEY": "", "OPENLINE_API_KEY": "",
+    "CALL_CLOCK_SYNC_URL": "", "WEB_CALL_SECRET": "",
+    "CHAIN_MODE": "off", "RPC_URL": "", "SEPOLIA_RPC_URL": "", "OPERATOR_PRIVATE_KEY": "", "MERCHANT_MNEMONIC": "",
+    "TINR_ADDRESS": "", "POOLS_ADDRESS": "", "TREASURY_ADDRESS": "", "EAS_SCHEMA_DELIVERY_UID": "",
+    "EAS_SCHEMA_COMMITMENT_UID": "", "FEE_BPS": "100", "DELIVERY_LEDGER_ADDRESS": "",
+    "PUBLIC_APP_URL": "https://paytm-mohalla.vercel.app", "DELIVERY_QR_TTL_HOURS": "24",
+    "QR_HMAC_SECRET": "mohalla-test-qr-secret", "FRONTEND_ORIGIN": "", "FRONTEND_ORIGIN_REGEX": "",
+    "PUBLIC_API_URL": "http://localhost:8000",
+    "WEATHER_LIVE": "false", "PAYTM_MID": "", "PAYTM_MERCHANT_KEY": "",
 })
 
 import httpx  # noqa: E402

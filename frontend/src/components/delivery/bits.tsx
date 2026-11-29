@@ -69,7 +69,7 @@ export function TxRow({ label, tx, lang = "en", className, dark }: { label: Reac
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-[12px] font-medium", dark ? "text-white/60" : "text-ink-3")}>{label}</span>
         <span className={cn("block text-[13.5px] font-medium leading-tight", ok ? "text-ok" : busy ? "text-brand-ink" : "text-danger", lang === "hi" && "lang-hi")}>{TXL[tx.status][lang]}</span>
-        <span className={cn("mt-0.5 block truncate font-mono text-[11px]", dark ? "text-white/50" : "text-ink-3")}>{tx.tx_hash ? shortVoucher(tx.tx_hash, 10) : "…"}</span>
+        <span className={cn("mt-0.5 block truncate font-mono text-[11px]", dark ? "text-white/50" : "text-ink-3")}>{tx.tx_hash ? shortVoucher(tx.tx_hash, 6) : "…"}</span>
       </span>
       {tx.explorer_url && (
         <a href={tx.explorer_url} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink hairline transition hover:bg-surface-2">
@@ -131,6 +131,13 @@ export function VerifiedCheck({ size = 88, tone = "ok" }: { size?: number; tone?
 }
 
 /** Polls a voucher while anything about it is still moving on-chain. */
+/** Polls the public verify endpoint: fast while txs are in flight, slow once the voucher is settled
+ * (each backend verify does a live Sepolia read, so don't hammer it from every judge's phone). */
 export function useVoucherPoll(hash: string | null) {
-  return useQuery<Voucher>(hash ? `voucher:public:${hash}` : null, () => deliveryApi.verify(hash!), { interval: 1500, staleMs: 0 });
+  const [settled, setSettled] = useState(false);
+  const q = useQuery<Voucher>(hash ? `voucher:public:${hash}` : null, () => deliveryApi.verify(hash!), { interval: settled ? 20000 : 2000, staleMs: 0 });
+  const v = q.data;
+  const done = !!v && v.status !== "issuing" && v.status !== "issued" && !txBusy(v.issue_tx) && !txBusy(v.decision_tx) && !txBusy(v.release_tx);
+  if (done !== settled) setSettled(done);
+  return q;
 }

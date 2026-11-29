@@ -16,15 +16,19 @@ from eth_abi import encode
 from eth_utils import keccak, to_checksum_address
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from ..core.config import API_DIR, settings
+from ..core.config import ENV_FILE, settings
 
 
 class DeliverySettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=str(API_DIR / ".env"), env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     delivery_ledger_address: str | None = None  # else `deliveryLedger` from deployment.<mode>.json
-    public_app_url: str = "https://paytm-mohalla.vercel.app"  # QR = <public_app_url>/v/<voucher_hash>
+    # QR = <app url>/v/<voucher_hash>. PUBLIC_APP_URL, else the first https origin in FRONTEND_ORIGIN, else Vercel
+    public_app_url: str | None = None
     delivery_qr_ttl_hours: float = 24.0
+
+
+DEFAULT_APP_URL = "https://paytm-mohalla.vercel.app"
 
 
 delivery_settings = DeliverySettings()
@@ -34,7 +38,8 @@ KINDS = ("register_id", "issue_voucher", "record_decision", "cancel_voucher")
 # smoke_delivery.py): registerIdentity 464k, issueVoucher 717-815k, recordDecision 290k. Limits ~1.5x; unused gas
 # is never charged.
 GAS = {"register_id": 250_000, "issue_voucher": 400_000, "record_decision": 250_000, "cancel_voucher": 200_000}
-GAS_SEPOLIA = {"register_id": 750_000, "issue_voucher": 1_300_000, "record_decision": 500_000,
+# register_id: a 160-byte shop name costs ~4 more storage slots than the smoke test's short name -> 1M.
+GAS_SEPOLIA = {"register_id": 1_000_000, "issue_voucher": 1_300_000, "record_decision": 600_000,
                "cancel_voucher": 400_000}
 
 DECISIONS = {"received": 1, "partial": 2, "not_received": 3}
@@ -71,8 +76,19 @@ def ledger_address() -> str | None:
     return to_checksum_address(addr) if addr else None
 
 
+def app_url() -> str:
+    """Base URL of the frontend that serves /v/<hash> (the public verification page)."""
+    if delivery_settings.public_app_url and delivery_settings.public_app_url.strip():
+        return delivery_settings.public_app_url.strip().rstrip("/")
+    for o in (settings.frontend_origin or "").split(","):
+        o = o.strip().rstrip("/")
+        if o.startswith("https://"):
+            return o
+    return DEFAULT_APP_URL
+
+
 def qr_url(voucher_hash: str) -> str:
-    return f"{delivery_settings.public_app_url.rstrip('/')}/v/{voucher_hash}"
+    return f"{app_url()}/v/{voucher_hash}"
 
 
 def parse_qr(payload: str | None) -> str | None:
@@ -224,6 +240,18 @@ def read_voucher(vh: str) -> dict | None:
     return {"status": status, "decision": DECISION_NAMES.get(int(v[9])), "cases": int(v[3]),
             "cases_received": int(v[4]) if status == "decided" else None, "merchant": v[1], "distributor": v[0],
             "expires_at": int(v[6]), "decided_at": int(v[7]) or None}
+
+
+def read_identity(wallet: str) -> dict | None:
+    """Live `identityOf` read (blocking). {merchant_id_hex, shop_name} or {} when unregistered; None when off."""
+    if settings.chain_mode == "off":
+        return None
+    c = _reader()
+    if c is None:
+        return None
+    mid, name, _at = c.functions.identityOf(to_checksum_address(wallet)).call()
+    mid = "0x" + bytes(mid).hex()
+    return {} if mid == ZERO32 else {"merchant_id_hex": mid, "shop_name": name}
 
 
 def chain_id() -> int | None:

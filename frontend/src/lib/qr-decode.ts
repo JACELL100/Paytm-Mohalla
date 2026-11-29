@@ -61,14 +61,16 @@ async function imageToCanvas(file: File): Promise<HTMLCanvasElement> {
   }
 }
 
-type PdfJs = typeof import("pdfjs-dist");
+// The legacy build: the modern one needs very new JS (Map#getOrInsertComputed, Uint8Array.fromBase64) that
+// most phones/Safari don't have yet.
+type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 let pdfjsPromise: Promise<PdfJs> | null = null;
 
 /** pdf.js with its worker emitted as a separate asset by the bundler (works in `next build`). */
 function loadPdfjs(): Promise<PdfJs> {
-  pdfjsPromise ??= import("pdfjs-dist").then((pdfjs) => {
+  pdfjsPromise ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((pdfjs) => {
     if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
     }
     return pdfjs;
   });
@@ -94,7 +96,7 @@ export async function renderPdfFirstPage(data: ArrayBuffer, scale = 3): Promise<
   } catch {
     // Worker blocked (CSP, old browser, bad asset URL): run pdf.js on the main thread instead.
     void task.destroy();
-    await import("pdfjs-dist/build/pdf.worker.min.mjs");
+    await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs");
     task = pdfjs.getDocument({ data: new Uint8Array(data.slice(0)) });
     doc = await withTimeout(task.promise, 15000);
   }

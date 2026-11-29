@@ -48,13 +48,14 @@ export interface RawVerify {
   distributor: { name: string; wallet: string };
   issued_at: string; expires_at: string; decided_at: string | null; note_hash: string | null;
   issue_tx: TxRef | null; decision_tx: TxRef | null; release_tx: TxRef | null;
+  attestation_url?: string | null;
   explorer_urls: Explorer; contracts: Contracts;
   on_chain: { status: "none" | "issued" | "decided" | "cancelled"; decision: DecisionKind | null; cases_received: number | null; merchant: string; distributor: string } | null;
 }
 
 export interface ScanResult {
   voucher: RawVoucher;
-  checks: { on_chain: "confirmed" | "pending" | "simulated"; bound_to_you: true; not_expired: true; unused: true; pool_funded: true; expires_in_seconds: number };
+  checks: { on_chain: "confirmed" | "simulated" | "pending"; bound_to_you: true; not_expired: true; unused: true; pool_funded: true; expires_in_seconds: number };
   can_decide: true;
 }
 
@@ -92,6 +93,8 @@ export interface Voucher {
   released_paise: number | null;
   on_chain: RawVerify["on_chain"] | null;
   issue_id: string | null;
+  /** EAS delivery attestation (public verify only, `received` once mined). */
+  attestation_url: string | null;
 }
 
 const withUrl = (tx: TxRef | null | undefined, url: string | null | undefined): TxRef | null => (tx ? { ...tx, explorer_url: tx.explorer_url ?? url ?? null } : null);
@@ -126,6 +129,7 @@ export function toVoucher(r: RawVoucher): Voucher {
     released_paise: released(r.decision, r.amount_paise, release),
     on_chain: null,
     issue_id: r.issue_id ?? null,
+    attestation_url: null,
   };
 }
 
@@ -148,6 +152,7 @@ export function fromVerify(r: RawVerify): Voucher {
     released_paise: released(r.decision, r.amount_paise, release),
     on_chain: r.on_chain,
     issue_id: null,
+    attestation_url: r.attestation_url ?? null,
   };
 }
 
@@ -176,6 +181,9 @@ export const deliveryApi = {
   issue: async (pool_id: string, merchant_id: string) => toVoucher(await post<RawVoucher>("/d/vouchers", { pool_id, merchant_id })),
   dVouchers: async (pool_id?: string) => (await get<RawVoucher[]>(`/d/vouchers${pool_id ? `?pool_id=${enc(pool_id)}` : ""}`)).map(toVoucher),
   cancel: async (hash: string) => toVoucher(await post<RawVoucher>(`/d/vouchers/${enc(hash)}/cancel`)),
+
+  /* ops: "Delivery proofs" (live mode: real pools only) */
+  opsVouchers: async (limit = 200) => (await get<RawVoucher[]>(`/ops/vouchers?limit=${limit}`)).map(toVoucher),
 
   /* public (no login): anyone holding the QR can check it */
   verify: async (hash: string) => fromVerify(await get<RawVerify>(`/verify/${enc(hash)}`)),
@@ -245,8 +253,11 @@ export function problemOf(e: unknown, v?: Voucher | null, myMerchantId?: string 
     const byCode: Record<string, VerifyProblem> = {
       not_mohalla_qr: "forged", unknown_voucher: "forged", wrong_shop: "wrong_shop", expired: "expired",
       already_used: "used", delivery_closed: "used", cancelled: "cancelled", chain_failed: "forged",
+      pending_on_chain: "issuing",
     };
     if (e.code && byCode[e.code]) return byCode[e.code];
+    // Known codes without a dedicated screen: show the server's message (pool_not_funded, bad_decision, not_found, not_your_pool, identity_conflict).
+    if (e.code) return "other";
     if (e.status === 404 || e.status === 422 || e.status === 400) return "forged";
     if (e.status === 403) return "wrong_shop";
     if (e.status === 410) return "expired";

@@ -46,7 +46,7 @@ function VerifyModal({ hash, onClose }: { hash: string | null; onClose: () => vo
 
 /** Ops: compact list of delivery proofs + a "Verify a QR" tool. */
 export function OpsDeliveryProofs() {
-  const list = useQuery<Voucher[]>("ops:vouchers", () => deliveryApi.dVouchers(), { interval: 4000 });
+  const list = useQuery<Voucher[]>("ops:vouchers", () => deliveryApi.opsVouchers(), { interval: 4000 });
   const [hash, setHash] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
   const rows = (list.data ?? []).slice(0, 12);

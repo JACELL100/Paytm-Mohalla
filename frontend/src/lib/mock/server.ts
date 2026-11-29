@@ -515,7 +515,7 @@ async function route(s: State, method: string, path: string, query: URLSearchPar
       { text: "Holiday dates: holidays (Python package)", url: "https://github.com/vacanza/holidays", licence: "MIT", used_for: "festival calendar" },
     ];
 
-  /* delivery QR (on-chain) — see ./delivery.ts (GET /vouchers/{hash} is public) */
+  /* delivery QR (on-chain) — see ./delivery.ts (GET /verify/{hash} is public) */
   const deliveryResult = routeDelivery(liveCtx);
   if (deliveryResult !== DELIVERY_NOT_MINE) return deliveryResult;
 

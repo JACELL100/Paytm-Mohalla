@@ -100,3 +100,111 @@ async def test_partial_expiry_cancel(client):
     r = await client.post("/m/vouchers/scan", headers=M, json={"qr": v3["qr_url"]})
     assert r.status_code == 410 and r.json()["code"] == "expired"
     assert (await client.get(f"/verify/{v3['voucher_hash']}")).json()["status"] == "expired"
+
+
+async def test_not_received_ops_list_and_legacy_demo_qr(client):
+    pool, mid, other = await _setup(client)
+    # demo pools keep the old HMAC QR on the legacy endpoint
+    q = (await client.get(f"/d/deliveries/{pool['id']}/{mid}/qr", headers=D)).json()
+    assert q["qr_payload"].startswith("MOHALLA1.")
+
+    v = (await client.post("/d/vouchers", headers=D, json={"pool_id": pool["id"], "merchant_id": mid})).json()
+    d = await client.post("/m/vouchers/decide", headers=M, json={"qr": v["voucher_hash"], "decision": "not_received",
+                                                                 "note": "TEST nothing came"})
+    assert d.status_code == 200, d.text
+    d = d.json()
+    assert d["voucher"]["status"] == "not_received" and d["voucher"]["cases_received"] == 0
+    assert d["release_tx"] is None and d["payout_paise"] is None and d["issue"]["kind"] == "cannot_deliver"
+    assert d["pool"]["mine"]["delivery_status"] == "pending"
+    calls = (await client.get("/calls", headers=O)).json()
+    assert not any(c.get("issue_id") == d["issue"]["id"] for c in calls)
+
+    # ops "Delivery proofs"
+    assert (await client.get("/ops/vouchers", headers=M)).status_code == 403
+    lst = (await client.get(f"/ops/vouchers?pool_id={pool['id']}", headers=O)).json()
+    assert [x["voucher_hash"] for x in lst] == [v["voucher_hash"]]
+    has(lst[0], VOUCHER)
+    assert (await client.get("/ops/vouchers?status=not_received", headers=O)).json()[0]["voucher_hash"] == \
+        v["voucher_hash"]
+    st = (await client.get("/ops/vouchers/stats", headers=O)).json()
+    assert st["by_status"]["not_received"] >= 1 and st["identities"]["registered"] + st["identities"]["pending"] >= 1
+    b = await client.post("/ops/identities/backfill", headers=O)
+    assert b.status_code == 200 and b.json()["checked"] == 0  # demo: no real shops
+
+    # identity: only merchant id, shop name and wallet
+    ident = (await client.get("/m/identity", headers=M)).json()
+    assert set(ident) == {"merchant_id", "merchant_id_hex", "shop_name", "wallet", "registered", "tx", "explorer_url"}
+    assert ident["merchant_id_hex"] == "0x" + mid.replace("-", "") + "00" * 16
+
+
+async def test_issue_needs_funded_pool(client):
+    p = (await client.get("/pools?scope=all", headers=M)).json()
+    open_pool = next(x for x in p if x["status"] == "open")
+    mid = await me_id(client)
+    r = await client.post("/d/vouchers", headers=D, json={"pool_id": open_pool["id"], "merchant_id": mid})
+    assert r.status_code in (404, 409) and r.json()["code"] in ("pool_not_funded", "not_found")
+
+
+async def test_chain_mode_checks(client, monkeypatch):
+    """CHAIN_MODE local/sepolia: the scan refuses a QR whose issue tx isn't mined yet, accepts it once the contract
+    shows it issued, and real time (the on-chain expiresAt) expires a voucher even if the demo clock is frozen."""
+    import uuid
+
+    from app.chain import config as chain_config
+    from app.core.config import settings
+    from app.core.db import SessionLocal
+    from app.models_delivery import DeliveryVoucher
+    from app.services import delivery as svc
+
+    pool, mid, _other = await _setup(client)
+    v = (await client.post("/d/vouchers", headers=D, json={"pool_id": pool["id"], "merchant_id": mid})).json()
+    onchain = {"v": None}
+
+    async def fake_on_chain(_vh):
+        return onchain["v"]
+
+    monkeypatch.setattr(svc, "_on_chain", fake_on_chain)
+    monkeypatch.setattr(settings, "chain_mode", "local")
+    chain_config.deployment.cache_clear()
+    try:
+        r = await client.post("/m/vouchers/scan", headers=M, json={"qr": v["qr_url"]})
+        assert r.status_code == 409 and r.json()["code"] == "pending_on_chain"
+        onchain["v"] = {"status": "issued", "decision": None, "cases_received": None, "merchant": "", "distributor": ""}
+        s = (await client.post("/m/vouchers/scan", headers=M, json={"qr": v["qr_url"]})).json()
+        assert s["checks"]["on_chain"] == "confirmed"
+        assert s["voucher"]["contracts"]["delivery_ledger"]  # deployment.local.json
+        onchain["v"] = {**onchain["v"], "status": "decided"}
+        r = await client.post("/m/vouchers/scan", headers=M, json={"qr": v["qr_url"]})
+        assert r.status_code == 409 and r.json()["code"] == "already_used"
+    finally:
+        monkeypatch.setattr(settings, "chain_mode", "off")
+        chain_config.deployment.cache_clear()
+
+    async with SessionLocal() as s:  # the on-chain expiry (real time) has passed
+        row = await s.get(DeliveryVoucher, uuid.UUID(v["id"]))
+        row.expires_at_unix = 1_000_000
+        await s.commit()
+    r = await client.post("/m/vouchers/scan", headers=M, json={"qr": v["qr_url"]})
+    assert r.status_code == 410 and r.json()["code"] == "expired"
+
+
+def test_voucher_hash_and_qr_parsing():
+    from eth_abi import encode
+    from eth_utils import keccak
+
+    from app.chain import ledger
+
+    vid, pid, salt = "0x" + "11" * 32, "0x" + "22" * 32, "0x" + "33" * 32
+    m, d = "0x" + "aa" * 20, "0x" + "bb" * 20
+    want = "0x" + keccak(encode(["bytes32", "bytes32", "address", "address", "uint32", "uint256", "uint64", "bytes32"],
+                                [bytes.fromhex("11" * 32), bytes.fromhex("22" * 32), m, d, 6, 123_456, 1_800_000_000,
+                                 bytes.fromhex("33" * 32)])).hex()
+    got = ledger.voucher_hash(voucher_id=vid, pool_id=pid, merchant=m, distributor=d, cases=6, amount=123_456,
+                              expires_at=1_800_000_000, salt=salt)
+    assert got == want
+    h = "0x" + "ab" * 32
+    assert ledger.parse_qr(f"https://paytm-mohalla.vercel.app/v/{h}") == h
+    assert ledger.parse_qr(f"http://localhost:3000/v/{h.upper()[2:]}?x=1") == h
+    assert ledger.parse_qr(h[2:].upper()) == h
+    assert ledger.parse_qr("MOHALLA1.abc.def") is None and ledger.parse_qr(h + "00") is None
+    assert ledger.qr_url(h) == f"https://paytm-mohalla.vercel.app/v/{h}"

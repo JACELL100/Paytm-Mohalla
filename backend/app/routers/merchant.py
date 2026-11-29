@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import secrets
 import uuid
 from typing import Literal
 
@@ -9,14 +8,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..chain.config import easscan_url
 from ..chain.outbox import tx_ref
 from ..core import clock
 from ..core.auth import CurrentUser, current_user, merchant_user
 from ..core.config import settings
 from ..core.db import get_session
 from ..models import ChainTx, Nudge, Pool, PoolCommitment, PoolInvite
-from ..services import actions, cache, credit, forecasts, nudges, pools, qr, trust, voice
+from ..services import actions, credit, forecasts, nudges, pools, trust, voice
 from ..services.common import haversine_km, trust_band
 from .me import merchant_dict
 
@@ -166,9 +164,12 @@ async def my_deliveries(user: CurrentUser = Depends(merchant_user), session: Asy
 @router.post("/m/deliveries/confirm")
 async def confirm_delivery(body: DeliveryConfirmBody, user: CurrentUser = Depends(merchant_user),
                            session: AsyncSession = Depends(get_session)):
-    """Legacy path, now the on-chain delivery QR: decide `received` (services/delivery.py)."""
+    """The old HMAC QR (`MOHALLA1.…`, demo pools) is confirmed exactly as before; anything else is treated as an
+    on-chain delivery QR (URL or hash) and decided `received` (services/delivery.py)."""
     from ..services import delivery as dsvc
 
+    if dsvc.is_legacy_payload(body.qr_payload):
+        return await dsvc.legacy_confirm(session, user.merchant, body.qr_payload)
     try:
         r = await dsvc.decide(session, user.merchant, body.qr_payload, "received", None, None)
     except dsvc.VoucherError as e:

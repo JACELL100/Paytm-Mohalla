@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.auth import CurrentUser, distributor_or_ops, merchant_user
+from ..core.auth import CurrentUser, distributor_or_ops, merchant_user, ops_user
 from ..core.db import get_session
 from ..services import delivery as svc
 
@@ -103,7 +103,34 @@ async def decide(body: DecideBody, user: CurrentUser = Depends(merchant_user),
 
 @router.get("/m/identity")
 async def my_identity(user: CurrentUser = Depends(merchant_user), session: AsyncSession = Depends(get_session)):
-    return await svc.my_identity(session, user.merchant)
+    try:
+        return await svc.my_identity(session, user.merchant)
+    except svc.VoucherError as e:
+        return _fail(e)
+
+
+# ------------------------------------------------------------------ ops: "Delivery proofs"
+@router.get("/ops/vouchers")
+async def ops_vouchers(status: str | None = None, pool_id: str | None = None, merchant_id: str | None = None,
+                       limit: int = Query(200, ge=1, le=500), user: CurrentUser = Depends(ops_user),
+                       session: AsyncSession = Depends(get_session)):
+    vs = await svc.list_for(session, pool_id=svc._uuid(pool_id) if pool_id else None,
+                            merchant_id=svc._uuid(merchant_id) if merchant_id else None, status=status, limit=limit,
+                            live_only=True)
+    out = await svc.serialize(session, vs)
+    await session.commit()
+    return out
+
+
+@router.get("/ops/vouchers/stats")
+async def ops_voucher_stats(user: CurrentUser = Depends(ops_user), session: AsyncSession = Depends(get_session)):
+    return await svc.stats(session)
+
+
+@router.post("/ops/identities/backfill")
+async def ops_backfill_identities(limit: int = Query(50, ge=1, le=200), user: CurrentUser = Depends(ops_user),
+                                  session: AsyncSession = Depends(get_session)):
+    return await svc.backfill_identities(session, limit)
 
 
 @router.get("/verify/{voucher_hash}")

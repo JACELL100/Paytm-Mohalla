@@ -413,6 +413,106 @@ contract DeliveryLedgerTest is Test {
         ledger.cancelVoucher(h, sig);
     }
 
+    function test_Revert_DecidedVoucherCannotBeCancelled() public {
+        bytes32 h = _issue(_input(shop, 4, bytes32(uint256(1))));
+        _decide(h, PK_SHOP, shop, DeliveryLedger.Decision.Received, 4);
+        bytes memory sig = _sign(PK_DIST, keccak256(abi.encode(ledger.CANCEL_TYPEHASH(), h, ledger.nonces(dist))));
+        vm.expectRevert(DeliveryLedger.NotIssued.selector);
+        vm.prank(operator);
+        ledger.cancelVoucher(h, sig);
+    }
+
+    function test_Revert_CancelledVoucherCannotBeReissuedOrRecancelled() public {
+        DeliveryLedger.VoucherInput memory v = _input(shop, 4, bytes32(uint256(1)));
+        bytes32 h = _issue(v);
+        bytes memory sig = _sign(PK_DIST, keccak256(abi.encode(ledger.CANCEL_TYPEHASH(), h, ledger.nonces(dist))));
+        vm.startPrank(operator);
+        ledger.cancelVoucher(h, sig);
+        vm.expectRevert(DeliveryLedger.NotIssued.selector);
+        ledger.cancelVoucher(h, sig);
+        bytes memory isig = _issueSig(PK_DIST, v, h, ledger.nonces(dist));
+        vm.expectRevert(DeliveryLedger.VoucherExists.selector);
+        ledger.issueVoucher(v, h, isig);
+        vm.stopPrank();
+    }
+
+    // ---------------------------------------------------------------- signature domain / type binding
+
+    function test_Revert_SignatureForAnotherDeploymentRejected() public {
+        // a distributor signature made for a different ledger (other chain or redeploy) is not valid here
+        DeliveryLedger other = new DeliveryLedger(admin, operator);
+        DeliveryLedger.VoucherInput memory v = _input(shop, 4, bytes32(uint256(1)));
+        bytes32 h = ledger.hashVoucher(v);
+        bytes32 structHash = keccak256(abi.encode(ledger.ISSUE_TYPEHASH(), h, v.poolId, v.merchant, v.cases, v.expiresAt, uint256(0)));
+        (uint8 sv, bytes32 r, bytes32 ss) =
+            vm.sign(PK_DIST, keccak256(abi.encodePacked("\x19\x01", other.domainSeparator(), structHash)));
+        vm.expectRevert(DeliveryLedger.BadSignature.selector);
+        vm.prank(operator);
+        ledger.issueVoucher(v, h, abi.encodePacked(r, ss, sv));
+    }
+
+    function test_Revert_CancelSignatureCannotDecide() public {
+        // a signature over a different EIP-712 type (cancel) can't be passed off as a decision
+        bytes32 h = _issue(_input(shop, 4, bytes32(uint256(1))));
+        bytes memory sig = _sign(PK_SHOP, keccak256(abi.encode(ledger.CANCEL_TYPEHASH(), h, uint256(0))));
+        vm.expectRevert(DeliveryLedger.BadSignature.selector);
+        vm.prank(operator);
+        ledger.recordDecision(h, DeliveryLedger.Decision.Received, 4, bytes32(0), sig);
+    }
+
+    // ---------------------------------------------------------------- non-anonymous decision / identity
+
+    function test_DecisionEventNamesShopFromRegistry() public {
+        bytes32 h = _issue(_input(shop, 4, bytes32(uint256(1))));
+        // operator re-attests a new shop name before the decision: the event carries the current attested identity
+        vm.prank(operator);
+        ledger.registerIdentity(shop, MID, "TEST Asha Kirana & Sons");
+        bytes32 note = keccak256("ok");
+        bytes memory sig = _decisionSig(PK_SHOP, h, DeliveryLedger.Decision.NotReceived, 0, note, 0);
+        vm.expectEmit(true, true, true, true);
+        emit DeliveryDecided(h, POOL, shop, dist, DeliveryLedger.Decision.NotReceived, 0, MID, "TEST Asha Kirana & Sons");
+        vm.prank(operator);
+        ledger.recordDecision(h, DeliveryLedger.Decision.NotReceived, 0, note, sig);
+    }
+
+    function test_RegisterIdentity_ShopNameLengthBound() public {
+        bytes memory max = new bytes(160);
+        for (uint256 i; i < max.length; i++) max[i] = "a";
+        vm.startPrank(operator);
+        ledger.registerIdentity(shop2, MID2, string(max));
+        vm.expectRevert(DeliveryLedger.BadParams.selector);
+        ledger.registerIdentity(shop2, MID2, string(abi.encodePacked(max, "a")));
+        vm.stopPrank();
+    }
+
+    // ---------------------------------------------------------------- roles / constructor
+
+    function test_Revert_ConstructorZeroAddress() public {
+        vm.expectRevert(DeliveryLedger.BadParams.selector);
+        new DeliveryLedger(address(0), operator);
+        vm.expectRevert(DeliveryLedger.BadParams.selector);
+        new DeliveryLedger(admin, address(0));
+    }
+
+    function test_AdminRotatesOperator() public {
+        address newOp = address(0x0A0A);
+        bytes32 role = ledger.OPERATOR_ROLE();
+        vm.startPrank(admin);
+        ledger.grantRole(role, newOp);
+        ledger.revokeRole(role, operator);
+        vm.stopPrank();
+
+        DeliveryLedger.VoucherInput memory v = _input(shop, 4, bytes32(uint256(1)));
+        bytes32 h = ledger.hashVoucher(v);
+        bytes memory sig = _issueSig(PK_DIST, v, h, 0);
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, operator, role));
+        vm.prank(operator);
+        ledger.issueVoucher(v, h, sig);
+        vm.prank(newOp);
+        ledger.issueVoucher(v, h, sig);
+        assertEq(uint8(ledger.getVoucher(h).status), uint8(DeliveryLedger.Status.Issued));
+    }
+
     // ---------------------------------------------------------------- fuzz
 
     function testFuzz_HashBindsEveryField(uint32 cases, bytes32 salt) public view {

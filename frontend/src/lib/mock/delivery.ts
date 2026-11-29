@@ -99,6 +99,7 @@ function verifyView(ctx: LiveCtx, v: VoucherRec) {
     distributor: { name: x.d?.name ?? "Distributor", wallet: x.d?.wallet_address ?? "0x" },
     issued_at: h.iso(v.created), expires_at: h.iso(v.expires), decided_at: v.decided ? h.iso(v.decided) : null, note_hash: v.decision ? noteHash(v.note) : null,
     issue_tx: x.issue_tx, decision_tx: x.decision_tx, release_tx: x.release_tx,
+    attestation_url: (v as any).attestation_url ?? null,
     explorer_urls: x.explorer_urls, contracts: x.contracts,
     on_chain: { status: v.decision ? "decided" : v.cancelled ? "cancelled" : "issued", decision: v.decision, cases_received: v.cases_received, merchant: x.m?.wallet_address ?? "0x", distributor: x.d?.wallet_address ?? "0x" },
   };
@@ -116,6 +117,8 @@ function checkFor(ctx: LiveCtx, me: any, qr: unknown) {
   const p = ctx.s.pools.find((x: any) => x.id === v.pool_id);
   const mem = p?.members.find((x: any) => x.merchant_id === v.merchant_id);
   if (mem && mem.delivery !== "pending") throw fail(ctx, 409, "delivery_closed", "This delivery is already settled");
+  const it = ctx.h.txRef(ctx.s, v.issue_tx_id);
+  if (it && (it.status === "pending" || it.status === "sent")) throw fail(ctx, 409, "pending_on_chain", "This QR is still being recorded on Sepolia — try again in a few seconds");
   return { v, p, mem };
 }
 
@@ -130,7 +133,7 @@ export function routeDelivery(ctx: LiveCtx): any {
     return verifyView(ctx, v);
   }
 
-  if (!/^\/(d|m)\/vouchers/.test(ctx.path)) return DELIVERY_NOT_MINE;
+  if (!/^\/(d|m|ops)\/vouchers/.test(ctx.path)) return DELIVERY_NOT_MINE;
   const me = token ? s.profiles[token] : null;
   if (!me) throw h.error(401, "Not signed in");
 
@@ -173,6 +176,13 @@ export function routeDelivery(ctx: LiveCtx): any {
     return view(ctx, v);
   }
 
+  /* ops: "Delivery proofs" */
+  if (M("GET", "/ops/vouchers")) {
+    if (me.role !== "ops") throw h.error(403, "This needs the ops role");
+    const lim = Math.min(500, Number(ctx.query.get("limit")) || 200);
+    return [...list(s)].sort(newest).slice(0, lim).map((v) => view(ctx, v));
+  }
+
   /* merchant */
   if (me.role !== "merchant" && /^\/m\//.test(ctx.path)) throw h.error(403, "This needs the merchant role");
   if (M("GET", "/m/vouchers")) {
@@ -192,7 +202,7 @@ export function routeDelivery(ctx: LiveCtx): any {
     const it = h.txRef(s, v.issue_tx_id);
     return {
       voucher: view(ctx, v),
-      checks: { on_chain: it && (it.status === "confirmed" || it.status === "simulated") ? it.status : "pending", bound_to_you: true, not_expired: true, unused: true, pool_funded: true, expires_in_seconds: Math.round((v.expires - now) / 1000) },
+      checks: { on_chain: it?.status === "simulated" ? "simulated" : "confirmed", bound_to_you: true, not_expired: true, unused: true, pool_funded: true, expires_in_seconds: Math.round((v.expires - now) / 1000) },
       can_decide: true,
     };
   }
@@ -220,6 +230,7 @@ export function routeDelivery(ctx: LiveCtx): any {
       v.release_tx_id = h.addTx(s, "deliver").id;
       const att = h.addTx(s, "attest") as any;
       attestation = `https://sepolia.easscan.org/attestation/view/${att.hash ?? h.randHex(32)}`;
+      (v as any).attestation_url = attestation;
       if (mem) mem.delivery = "delivered";
       const delta = 14;
       s.trust.score = Math.min(900, s.trust.score + delta);

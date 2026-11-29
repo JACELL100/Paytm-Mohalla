@@ -216,6 +216,7 @@ export function ProofList({ v }: { v: Voucher }) {
         <ProofRow k="Issue transaction" value={v.issue_tx?.tx_hash} href={v.issue_tx?.explorer_url} />
         <ProofRow k="Decision transaction" value={v.decision_tx?.tx_hash} href={v.decision_tx?.explorer_url} />
         <ProofRow k="Escrow release transaction" value={v.release_tx?.tx_hash} href={v.release_tx?.explorer_url} />
+        {v.attestation_url && <ProofRow k="EAS delivery attestation" value={v.attestation_url.split("/").pop() ?? v.attestation_url} href={v.attestation_url} />}
         <ProofRow k="Shop wallet" value={v.identity?.wallet} href={v.identity?.wallet ? SEPOLIA_ADDR(v.identity.wallet) : null} />
         <ProofRow k="Shop’s on-chain id" value={v.identity?.merchant_id_hex} />
         <ProofRow k="Decision note hash" value={v.decision?.note_hash && !/^0x0+$/.test(v.decision.note_hash) ? v.decision.note_hash : null} />

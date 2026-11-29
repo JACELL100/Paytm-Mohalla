@@ -6,10 +6,14 @@ during a demo (every statement is a network round trip on Supabase).
 - version():  a counter bumped by every write that changes pools, commitments, deliveries, loans or trust,
               used as the key of short-lived aggregate caches (ops KPIs, hexes).
 - claimed merchant ids (profiles linked to shops) - invalidated on onboarding.
+All three also expire after TTL_SECONDS: rows changed outside this process (another API instance sharing the
+database, a test-shop cleanup script deleting merchants) would otherwise linger in the ops stats until the next
+onboarding / scheme edit.
 """
 
 from __future__ import annotations
 
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
@@ -20,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import CategoryMix, Distributor, Merchant, Profile, Scheme, Sku
 
 STOCKIST_MIN_SHARE = 0.03
+TTL_SECONDS = 45.0
 
 
 @dataclass(frozen=True)
@@ -58,9 +63,15 @@ class Static:
 
 
 _static: Static | None = None
+_static_at = 0.0
 _claimed: set[uuid.UUID] | None = None
+_claimed_at = 0.0
 _version = 0
-_memo: dict[str, tuple[tuple, object]] = {}
+_memo: dict[str, tuple[tuple, object, float]] = {}
+
+
+def _fresh(at: float) -> bool:
+    return time.monotonic() - at < TTL_SECONDS
 
 
 def _detach(session: AsyncSession, objs) -> None:
@@ -69,8 +80,8 @@ def _detach(session: AsyncSession, objs) -> None:
 
 
 async def static(session: AsyncSession) -> Static:
-    global _static
-    if _static is not None:
+    global _static, _static_at
+    if _static is not None and _fresh(_static_at):
         return _static
     st = Static()
     skus = (await session.execute(select(Sku))).scalars().all()
@@ -90,7 +101,7 @@ async def static(session: AsyncSession) -> Static:
         st.mixes.setdefault(mid, {})[cat] = share
         if share >= STOCKIST_MIN_SHARE:
             st.stockists.setdefault(cat, set()).add(mid)
-    _static = st
+    _static, _static_at = st, time.monotonic()
     return st
 
 
@@ -100,10 +111,11 @@ def invalidate_static() -> None:
 
 
 async def claimed(session: AsyncSession) -> set[uuid.UUID]:
-    global _claimed
-    if _claimed is None:
+    global _claimed, _claimed_at
+    if _claimed is None or not _fresh(_claimed_at):
         _claimed = {r[0] for r in (await session.execute(select(Profile.merchant_id)
                                                          .where(Profile.merchant_id.is_not(None)))).all()}
+        _claimed_at = time.monotonic()
     return _claimed
 
 
@@ -125,13 +137,13 @@ def version() -> int:
 
 def memo_get(name: str, key: tuple):
     hit = _memo.get(name)
-    if hit and hit[0] == key:
+    if hit and hit[0] == key and _fresh(hit[2]):
         return hit[1]
     return None
 
 
 def memo_set(name: str, key: tuple, value) -> None:
-    _memo[name] = (key, value)
+    _memo[name] = (key, value, time.monotonic())
 
 
 def invalidate_all() -> None:

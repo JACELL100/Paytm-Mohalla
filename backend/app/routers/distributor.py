@@ -6,11 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core import clock
 from ..core.auth import CurrentUser, distributor_or_ops
 from ..core.db import get_session
 from ..models import Delivery, Pool, PoolCommitment
-from ..services import cache, pools, qr
+from ..services import cache, pools
 from ..services.live import real_pools
 
 router = APIRouter(prefix="/d", tags=["distributor"])
@@ -61,10 +60,14 @@ async def orders(user: CurrentUser = Depends(distributor_or_ops), session: Async
 @router.get("/deliveries/{pool_id}/{merchant_id}/qr")
 async def delivery_qr(pool_id: str, merchant_id: str, user: CurrentUser = Depends(distributor_or_ops),
                       session: AsyncSession = Depends(get_session)):
-    """Legacy path, now the on-chain delivery QR (services/delivery.py): returns the shop's active voucher."""
+    """Demo (simulated) pools: the old HMAC QR, unchanged. Live pools: the shop's active on-chain voucher
+    (services/delivery.py), `qr_payload` = its /v/<hash> URL."""
     from ..services import delivery as dsvc
 
     try:
+        p = await dsvc.pool_for(session, user, pool_id)
+        if p.is_simulated:
+            return await dsvc.legacy_qr(session, user, pool_id, merchant_id)
         v = await dsvc.issue(session, user, pool_id, merchant_id)
     except dsvc.VoucherError as e:
         raise HTTPException(e.status, e.message) from e

@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from .config import API_DIR
+from .config import ENV_FILE
 
 
 class DataSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=str(API_DIR / ".env"), env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # statement upload
     sales_upload_max_mb: float = 8.0

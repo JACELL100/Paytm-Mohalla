@@ -40,7 +40,10 @@ Everything in the demo is live: real sign-ups, real Supabase data, real Sepolia 
 | 5 | Teammate shop | Joins the same pool | The pool fills and flips to **Funded** |
 | 6 | Distributor | **Report an issue → Delayed**, ETA "kal shaam 6 baje" | **The judge's phone rings.** The AI explains the delay in Hindi and asks wait or refund. The transcript streams live on `/ops` |
 | 7 | Judge | Answers "इंतज़ार करूँगा" | The answer appears on the distributor's order and in ops |
-| 8 | Distributor → Judge | Show delivery QR → judge scans (or pastes the code) | Payout to the distributor minus 1% fee on-chain, trust score goes up, EAS attestation link |
+| 8a | Distributor | On the funded order, **Raise delivery QR** on the judge's shop row → wait for **Confirmed on Sepolia** (≈15–60 s) → **PDF** (or show the QR on screen) | A one-time voucher anchored on Sepolia: QR, short hash, 24 h expiry, issue-tx Etherscan link. The PDF slip has the QR, full hash and tx link |
+| 8b | Judge | Home card **डिलीवरी QR आया है → Scan**: camera, or **upload** the slip PDF / a photo of the QR | **✓ Sepolia पर सत्यापित** with item, cases, distributor. Forged, expired, other shop's or reused QRs get a clear red/amber screen |
+| 8c | Judge | Picks **पूरा माल मिला** (or *कुछ कम मिला* + cases, or *माल नहीं मिला* + note) → **पक्का करें** | The decision is signed on-chain under the shop's Mohalla ID + shop name. On *received*: escrow pays the distributor minus 1% fee, trust score goes up, EAS link. On partial / not received: money stays in escrow, ops gets an issue |
+| 8d | Any judge | Scans the QR with the **phone camera** (or opens `/v/<hash>`), no login | Public proof page: status timeline (issued → decision → payment) with every Sepolia tx and contract address linked to Etherscan, and **Scan another QR**. Ops sees it under **Delivery proofs / Verify a QR** |
 | 9 | Presenter | Close on the credit slide | Purpose-bound credit, lending reach "about 7% as reported", 1.64 crore merchants |
 
 **Extra moments if time allows**
@@ -53,6 +56,7 @@ Everything in the demo is live: real sign-ups, real Supabase data, real Sepolia 
 | Phone call doesn't ring | Use **Call in app** (web call) from ops. Check the OpenLine app says Connected and the phone has signal |
 | Sign-up fails / no internet on the judge's phone | Use a teammate's pre-made shop |
 | Live mode breaks badly | Render → Environment → `DEMO_MODE=true` → Save (redeploys in about 2 minutes). The round-1 seeded demo returns, with one-tap logins and the Demo Director |
+| Delivery QR won't scan with the camera | Use **upload** (the slip PDF or a screenshot) or **paste** the link / hash on the scan screen |
 | Sepolia is slow | Say so; the app shows "pending" honestly and the transaction confirms in 15–60 s |
 | Groq is rate-limited | Calls fall back to OpenRouter, then to rule-based Hindi replies; calls still finish |
 | Everything is down | Play the backup video |
