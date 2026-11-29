@@ -13,7 +13,7 @@ Everything in the demo is live: real sign-ups, real Supabase data, real Sepolia 
 - [ ] **Supabase settings**
   - Authentication → URL Configuration: Site URL `https://paytm-mohalla.vercel.app`, Redirect URLs `https://paytm-mohalla.vercel.app/**`.
   - Providers → Email: **Confirm email OFF**.
-- [ ] **Teammates' ops access:** send their Google emails to whoever manages Render, to add to `OPS_EMAILS` (comma-separated).
+- [x] **Ops access:** `jacelljamble@`, `mayankbereal1@` and `svpathak5@gmail.com` (Render `OPS_EMAILS`). Sign in with Google.
 - [ ] **Gateway phone (Samsung, SIM 9833823889)**
   - Fully charged, charger packed.
   - Preferred SIM for calls set to that SIM (not "Ask always").
@@ -25,7 +25,7 @@ Everything in the demo is live: real sign-ups, real Supabase data, real Sepolia 
 
 ## 2. At the venue (start about 15 minutes before your slot)
 1. Laptop on the hotspot or venue Wi-Fi. Gateway phone on Wi-Fi (or mobile data) with the OpenLine app open.
-2. From the repo root in PowerShell: `.\calling\start-all.ps1`. It opens three windows: gateway, tunnel, call worker.
+2. The gateway, tunnel and call worker run as **Windows background tasks** ("Mohalla Gateway/Tunnel/Worker"): they start at login, run hidden, and restart themselves if they crash. Nothing to start by hand. Logs: `calling\logs\`. If one is down: Task Scheduler → right-click the task → Run, or run `.\calling\service\install-services.ps1` again. Keep the laptop plugged in (sleep is disabled on AC power).
 3. Open the API health link. The first request wakes Render (about 1 minute).
 4. Open `/ops`. The header pill must say **Phone line online**. If it says "phone offline", open the OpenLine app and wait for "Connected".
 5. Optional sanity call: **Place a call → test** to a teammate's phone.
